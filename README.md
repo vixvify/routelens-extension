@@ -10,8 +10,8 @@ RouteLens targets VS Code desktop 1.95 or newer. Build the VSIX from this reposi
 
 1. Open a trusted workspace with a Next.js project.
 2. Open the Command Palette with **Ctrl+Shift+P** or **Cmd+Shift+P** and run **RouteLens: Open Inspector**.
-3. Select a project if several are present. Use **Route Explorer** to search by URL or source, **Route Graph** to trace layout and group relationships, and **API Inspector** to inspect explicit HTTP exports.
-4. Select a route for details. Click a source path to open the file at the reported location.
+3. Select a project if several are present. Use **Route Explorer** to search by URL or source, **Route Graph** to trace layout and group relationships, and **API Inspector** to select an HTTP method and open its export.
+4. Open the relevant section in Route Details to inspect layouts, files, parameters, or evidence. Click a source path to open the file at the reported location.
 
 The RouteLens Activity Bar view shows App Router folders, groups, pages, handlers, and special files. It offers quick search through **RouteLens: Go to Route**. Saved edits refresh the analysis. Use **RouteLens: Refresh Analysis** to rescan project metadata or **RouteLens: Select Project** to switch projects.
 

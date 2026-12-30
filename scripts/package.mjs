@@ -23,6 +23,7 @@ manifest.files = [
   'README.md',
   'CHANGELOG.md',
   'LICENSE',
+  'NOTICE',
   'dist/**',
   'licenses/**',
   'media/**',
@@ -34,6 +35,7 @@ try {
     ['README.md', 'README.md'],
     ['CHANGELOG.md', 'CHANGELOG.md'],
     ['LICENSE', 'LICENSE'],
+    ['NOTICE', 'NOTICE'],
     ['packages/extension/media/activity.svg', 'media/activity.svg'],
     ['packages/extension/dist/extension.cjs', 'dist/extension.cjs'],
     ['packages/extension/dist/webview/main.js', 'dist/webview/main.js'],
@@ -69,6 +71,7 @@ try {
     packagePath: join(artifacts, `routelens-${manifest.version}.vsix`),
     dependencies: false,
     allowMissingRepository: true,
+    rewriteRelativeLinks: false,
   });
 } finally {
   if (dirname(stage) === artifacts)

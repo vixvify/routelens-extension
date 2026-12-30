@@ -4,7 +4,7 @@
   "description": "Inspect the routes, layouts, and handlers of a local Next.js App Router project.",
   "version": "0.1.0",
   "publisher": "routelens-local",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "engines": {
     "vscode": "^1.95.0"
   },

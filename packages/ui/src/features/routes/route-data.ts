@@ -1,6 +1,10 @@
 import type { Method, Route } from '@routelens/core/model';
 
-export function matchesQuery(route: Route, query: string, methods: readonly Method[] = route.methods): boolean {
+export function matchesQuery(
+  route: Route,
+  query: string,
+  methods: readonly Method[] = route.methods,
+): boolean {
   const words = query.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   if (!words.length) return true;
   const text = [

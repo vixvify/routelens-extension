@@ -2,15 +2,15 @@
 
 RouteLens inspects local Next.js App Router projects from the VS Code desktop extension. The core uses the file system and TypeScript syntax trees. The extension owns workspace integration and passes a typed snapshot to the webview.
 
-| Milestone                 | Status      | Acceptance                                                                                                                                    |
-| ------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Foundation             | Verified    | Workspace installs, lints, type-checks and builds. Development Host opens one inspector tab and reuses it.                                    |
-| 2. Routing core           | Verified    | Discover projects across workspace roots. Resolve standard routes and report filesystem layout and special-file relationships using fixtures. |
-| 3. API analysis           | Verified    | Extract explicit HTTP method exports with locations. Exercise supported exports and uncertain cases.                                          |
-| 4. VS Code integration    | Verified    | Open one inspector from the Command Palette, select a project, browse and navigate routes, and refresh after saved file changes.              |
-| 5. Dashboard              | Verified    | Show real snapshots in five views. Verify search, details, source navigation, graph interactions and themed states.                           |
-| 6. Diagnostics and export | Verified    | Publish actionable diagnostics, show configurable CodeLens and export a relative-path JSON report.                                            |
-| 7. Release preparation    | In progress | Run validation and a Development Host smoke test, build a VSIX, document coverage and configure CI.                                           |
+| Milestone                 | Status   | Acceptance                                                                                                                                    |
+| ------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation             | Verified | Workspace installs, lints, type-checks and builds. Development Host opens one inspector tab and reuses it.                                    |
+| 2. Routing core           | Verified | Discover projects across workspace roots. Resolve standard routes and report filesystem layout and special-file relationships using fixtures. |
+| 3. API analysis           | Verified | Extract explicit HTTP method exports with locations. Exercise supported exports and uncertain cases.                                          |
+| 4. VS Code integration    | Verified | Open one inspector from the Command Palette, select a project, browse and navigate routes, and refresh after saved file changes.              |
+| 5. Dashboard              | Verified | Show real snapshots in five views. Verify search, details, source navigation, graph interactions and themed states.                           |
+| 6. Diagnostics and export | Verified | Publish actionable diagnostics, show configurable CodeLens and export a relative-path JSON report.                                            |
+| 7. Release preparation    | Verified | Run validation and a Development Host smoke test, build and install a VSIX, document coverage and configure CI.                               |
 
 ## Design decisions
 
@@ -22,4 +22,10 @@ RouteLens inspects local Next.js App Router projects from the VS Code desktop ex
 
 ## Current checkpoint
 
-Milestones 1–6 verified. pnpm check passed 19 tests. Development Host smoke verified live updates, Problems and configurable CodeLens. Visual checks used dark and High Contrast Light themes, including API method evidence. Export Route Report wrote a schema v1 JSON file through the save dialog, and the output was inspected. Next verify packaging, improve high-contrast inline code legibility and finish distribution documentation.
+All seven milestones are verified locally. `pnpm check` passed 21 tests plus formatting, lint, type checks and builds. The Development Host smoke test verified tab reuse, source navigation, file watching, Problems and configurable CodeLens. Export Route Report wrote and verified a schema v1 JSON report through the save dialog.
+
+Built and installed the VSIX in an isolated VS Code profile. Checked multi-root project selection and the revised API Inspector in the Light Modern theme. Four methods for one endpoint appeared in separate rows, and the POST source link opened at line 6. Earlier visual checks covered the graph, search and source links in the dark theme and method legibility in High Contrast Light. The package includes the repository's Apache-2.0 license and NOTICE.
+
+A local scan of 500 synthetic routes took about 1.34 s cold and 0.72 s on repeat. The production dependency audit found no known vulnerabilities at the high threshold. The GitHub Actions workflow is configured for Linux and Windows and publishes the Linux build as a workflow artifact.
+
+Named slots are structural. Interception targets, runtime rendering modes, cross-module export resolution, and Middleware or Proxy inspection remain deferred. See `routing-support.md` for analysis boundaries.

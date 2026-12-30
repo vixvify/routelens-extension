@@ -14,6 +14,14 @@ export function Overview({
   const warnings = diagnostics.filter(
     ({ severity }) => severity === 'warning',
   ).length;
+  const info = diagnostics.length - errors - warnings;
+  const issueSummary = [
+    errors && `${errors} ${errors === 1 ? 'error' : 'errors'}`,
+    warnings && `${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`,
+    info && `${info} informational`,
+  ]
+    .filter(Boolean)
+    .join(', ');
   const known = routes.filter(({ urlPattern }) => urlPattern !== null);
   const counts = [
     {
@@ -53,65 +61,57 @@ export function Overview({
         ))}
       </dl>
       <details className="overview-coverage">
-          <summary>Routing coverage</summary>
-          <dl className="coverage">
-            <div>
-              <dt>URL patterns</dt>
-              <dd>Static, dynamic, catch-all, and optional catch-all.</dd>
-            </div>
-            <div>
-              <dt>Page structure</dt>
-              <dd>
-                Route groups, private folders, and filesystem layout ancestry.
-              </dd>
-            </div>
-            <div>
-              <dt>Advanced branches</dt>
-              <dd>
-                Named slots and interception markers are identified. Runtime
-                composition and interception targets remain unresolved.
-              </dd>
-            </div>
-          </dl>
+        <summary>Routing coverage</summary>
+        <dl className="coverage">
+          <div>
+            <dt>URL patterns</dt>
+            <dd>Static, dynamic, catch-all, and optional catch-all.</dd>
+          </div>
+          <div>
+            <dt>Page structure</dt>
+            <dd>
+              Route groups, private folders, and filesystem layout ancestry.
+            </dd>
+          </div>
+          <div>
+            <dt>Advanced branches</dt>
+            <dd>
+              Named slots and interception markers are identified. Runtime
+              composition and interception targets remain unresolved.
+            </dd>
+          </div>
+        </dl>
       </details>
-        <section className="overview-section">
-          <h3>Analysis status</h3>
-          <p>
-            {diagnostics.length
-              ? `${errors} errors, ${warnings} warnings, ${diagnostics.length - errors - warnings} informational`
-              : 'No routing diagnostics.'}
+      <section className="overview-section">
+        <h3>Analysis status</h3>
+        <p>{issueSummary || 'No routing diagnostics.'}</p>
+        {routes.length !== known.length && (
+          <p className="muted">
+            {routes.length - known.length}{' '}
+            {routes.length - known.length === 1 ? 'entry has' : 'entries have'}{' '}
+            an unresolved URL.
           </p>
-          {routes.length !== known.length && (
-            <p className="muted">
-              {routes.length - known.length}{' '}
-              {routes.length - known.length === 1
-                ? 'entry has'
-                : 'entries have'}{' '}
-              an unresolved URL.
-            </p>
-          )}
-          {routes.some(
-            ({ methodAnalysis }) => methodAnalysis === 'partial',
-          ) && (
-            <p className="muted">
-              Some HTTP exports could only be inspected partially.
-            </p>
-          )}
-          {!routes.length && (
-            <p className="muted">
-              No routable page or handler files were discovered.
-            </p>
-          )}
-          {diagnostics.length > 0 && (
-            <button
-              className="quiet-button"
-              type="button"
-              onClick={onDiagnostics}
-            >
-              View diagnostics
-            </button>
-          )}
-        </section>
+        )}
+        {routes.some(({ methodAnalysis }) => methodAnalysis === 'partial') && (
+          <p className="muted">
+            Some HTTP exports could only be inspected partially.
+          </p>
+        )}
+        {!routes.length && (
+          <p className="muted">
+            No routable page or handler files were discovered.
+          </p>
+        )}
+        {diagnostics.length > 0 && (
+          <button
+            className="quiet-button"
+            type="button"
+            onClick={onDiagnostics}
+          >
+            View diagnostics
+          </button>
+        )}
+      </section>
     </div>
   );
 }

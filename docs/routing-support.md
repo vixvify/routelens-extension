@@ -24,6 +24,8 @@ The inspector supports literal `pageExtensions` arrays in exported ES module or 
 
 ## Updates and reports
 
-Changes in the selected App Router directory are debounced, and unchanged AST results are cached for subsequent scans. Project metadata changes can trigger rediscovery. The source list, CodeLens, and Problems use the latest available analysis snapshot. The graph displays up to 90 route entries per page and retains their structural ancestors.
+Changes in the selected App Router directory are debounced, and unchanged AST results are cached for subsequent scans. Project metadata changes can trigger rediscovery. The source list, CodeLens, and Problems use the latest available analysis snapshot.
+
+The API Inspector gives each explicit HTTP export its own row. Select a method to view its source location. Route Details displays one applicable section at a time. The graph displays up to 90 route entries per page with their structural ancestors. Dashed edges connect layouts across groups or slots.
 
 The JSON report uses schema version 1 and stores project metadata, route entries, inventory, slot metadata, source observations, and diagnostics. A source location contains a relative path and one-based line and column. The report contains no complete source files or environment values.

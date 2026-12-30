@@ -5,6 +5,7 @@ import {
   ProjectAnalyzer,
 } from '../../packages/core/src/index.js';
 import { graphStructure } from '../../packages/ui/src/features/graph/structure.js';
+import { apiEntries } from '../../packages/ui/src/features/routes/api-data.js';
 import {
   matchesQuery,
   routeDirectories,
@@ -18,6 +19,24 @@ async function fixture(name: string) {
   if (!project) throw new Error('Missing project fixture');
   return new ProjectAnalyzer().analyze(project);
 }
+
+it('shows separate method entries for one endpoint and queries the selected export location', async () => {
+  const { routes } = await fixture('src-app');
+  const entries = apiEntries(routes, '/api/records', '', 'dynamic');
+  expect(
+    entries.map(({ route, method }) => [route.urlPattern, method?.name]),
+  ).toEqual([
+    ['/api/records/[id]', 'GET'],
+    ['/api/records/[id]', 'POST'],
+    ['/api/records/[id]', 'PATCH'],
+    ['/api/records/[id]', 'HEAD'],
+  ]);
+  expect(new Set(entries.map(({ key }) => key)).size).toBe(4);
+  expect(
+    apiEntries(routes, 'route.ts:6', 'POST', '')[0]?.method?.source.line,
+  ).toBe(6);
+  expect(apiEntries(routes, 'route.ts:6', 'GET', '')).toEqual([]);
+});
 
 it('keeps grouped handlers outside the page layout chain', async () => {
   const { routes, project } = await fixture('advanced');

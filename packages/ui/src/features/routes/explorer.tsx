@@ -145,7 +145,12 @@ export function Explorer({ analysis, selected, onSelect, onOpen }: Props) {
             onPage={setPage}
           />
         </section>
-        <RouteDetails key={selected?.id} route={selected} analysis={analysis} onOpen={onOpen} />
+        <RouteDetails
+          key={selected?.id}
+          route={selected}
+          analysis={analysis}
+          onOpen={onOpen}
+        />
       </div>
     </div>
   );

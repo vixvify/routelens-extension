@@ -80,6 +80,7 @@ export function RouteGraph({
   const active = graph.nodes.find(
     ({ entry }) => entry.id === selectedId,
   )?.entry;
+  const activeRoute = active?.route;
   const nodes = graph.nodes.map(({ entry, x, y }): RouteNode => ({
     id: entry.id,
     data: { entry },
@@ -169,8 +170,12 @@ export function RouteGraph({
             {active.source && (
               <SourceLink source={active.source} onOpen={onOpen} />
             )}
-            {active.route && (
-              <button type="button" className="quiet-button" onClick={() => onInspect(active.route!)}>
+            {activeRoute && (
+              <button
+                type="button"
+                className="quiet-button"
+                onClick={() => onInspect(activeRoute)}
+              >
                 Inspect route
               </button>
             )}
