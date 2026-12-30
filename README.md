@@ -1,5 +1,7 @@
 # RouteLens
 
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 RouteLens is a local VS Code inspector for Next.js App Router projects. It reads the filesystem and TypeScript syntax to show public route patterns, layout ancestry, and HTTP method exports. You can inspect a project without installing its dependencies or starting its development server.
 
 ## Install and use
@@ -68,4 +70,20 @@ Set `ROUTELENS_VSCODE_EXECUTABLE` to the desktop executable path and run `pnpm t
 
 RouteLens runs within VS Code, reads source locally, and has no telemetry, external service, or project runtime dependency. It writes a report only when you choose a destination.
 
-See `CONTRIBUTING.md` for the development workflow and `SECURITY.md` for private reporting guidance. RouteLens is distributed under the MIT License.
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md)
+for the development workflow and contribution guidelines.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for guidance on privately
+reporting security vulnerabilities.
+
+## License
+
+RouteLens is licensed under the Apache License, Version 2.0.
+
+See [LICENSE](LICENSE) and [NOTICE](NOTICE) for details.
+
+Copyright (c) 2026 RouteLens contributors.
