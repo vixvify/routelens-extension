@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { parseClientMessage } from '@routelens/core/protocol';
 import type { AnalysisService } from '../services/analysis-service';
 import type { Inspector } from '../webview/inspector';
+import { exportRouteReport } from './export';
 
 export function registerCommands(
   service: AnalysisService,
@@ -9,6 +10,7 @@ export function registerCommands(
 ): vscode.Disposable {
   const register = vscode.commands.registerCommand;
   return vscode.Disposable.from(
+    register('routelens.exportReport', () => exportRouteReport(service)),
     register('routelens.openInspector', () => {
       inspector.show();
       void service.ensure();

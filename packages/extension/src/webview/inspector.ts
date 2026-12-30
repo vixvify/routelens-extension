@@ -7,6 +7,9 @@ import type { AnalysisService } from '../services/analysis-service';
 export class Inspector implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
   private routeId: string | null = null;
+  private selectedProjectId: string | null = null;
+  private pendingReveal: string | null = null;
+  private ready = false;
   private readonly listener: vscode.Disposable;
 
   constructor(
@@ -14,7 +17,14 @@ export class Inspector implements vscode.Disposable {
     private readonly service: AnalysisService,
   ) {
     this.listener = service.onDidChange((state) => {
-      if (this.routeId && !service.route(this.routeId)) this.routeId = null;
+      if (
+        this.selectedProjectId !== state.selectedProjectId ||
+        (this.routeId && !service.route(this.routeId))
+      ) {
+        this.routeId = null;
+        this.pendingReveal = null;
+      }
+      this.selectedProjectId = state.selectedProjectId;
       this.post(
         state.status === 'error'
           ? { type: 'analysisError', state }
@@ -45,11 +55,13 @@ export class Inspector implements vscode.Disposable {
       if (!message) return;
       switch (message.type) {
         case 'ready':
+          this.ready = true;
           this.post({
             type: 'initialAnalysis',
             state: this.service.state,
             routeId: this.routeId,
           });
+          if (this.pendingReveal) this.selectRoute(this.pendingReveal);
           break;
         case 'refresh':
           void this.service.refresh();
@@ -66,9 +78,14 @@ export class Inspector implements vscode.Disposable {
           break;
       }
     });
+    const visibility = panel.onDidChangeViewState(({ webviewPanel }) => {
+      if (!webviewPanel.visible) this.ready = false;
+    });
     panel.onDidDispose(() => {
       receiver.dispose();
+      visibility.dispose();
       this.panel = undefined;
+      this.ready = false;
     });
     const nonce = randomBytes(16).toString('base64');
     const { webview } = panel;
@@ -97,10 +114,11 @@ export class Inspector implements vscode.Disposable {
 
   selectRoute(routeId: string): void {
     this.routeId = routeId;
-    this.post({ type: 'routeSelected', routeId });
+    this.pendingReveal = this.ready ? null : routeId;
+    if (this.ready) this.post({ type: 'routeSelected', routeId });
   }
 
   private post(message: HostMessage): void {
-    void this.panel?.webview.postMessage(message);
+    if (this.ready) void this.panel?.webview.postMessage(message);
   }
 }

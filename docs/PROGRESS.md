@@ -9,8 +9,8 @@ RouteLens inspects local Next.js App Router projects from the VS Code desktop ex
 | 3. API analysis           | Verified    | Extract explicit HTTP method exports with locations. Exercise supported exports and uncertain cases.                                          |
 | 4. VS Code integration    | Verified    | Open one inspector from the Command Palette, select a project, browse and navigate routes, and refresh after saved file changes.              |
 | 5. Dashboard              | Verified    | Show real snapshots in five views. Verify search, details, source navigation, graph interactions and themed states.                           |
-| 6. Diagnostics and export | In progress | Publish actionable diagnostics, show configurable CodeLens and export a relative-path JSON report.                                            |
-| 7. Release preparation    | Pending     | Run validation and a Development Host smoke test, build a VSIX, document coverage and configure CI.                                           |
+| 6. Diagnostics and export | Verified    | Publish actionable diagnostics, show configurable CodeLens and export a relative-path JSON report.                                            |
+| 7. Release preparation    | In progress | Run validation and a Development Host smoke test, build a VSIX, document coverage and configure CI.                                           |
 
 ## Design decisions
 
@@ -22,4 +22,4 @@ RouteLens inspects local Next.js App Router projects from the VS Code desktop ex
 
 ## Current checkpoint
 
-Milestones 1–5 verified. The Development Host rendered real fixture counts, layout and route graph nodes, search results, and source navigation from the webview. Dashboard build, lint, type checks and routing visualization tests passed. The visual check used the VS Code dark theme. Next integrate Problems, CodeLens and JSON export.
+Milestones 1–6 verified. pnpm check passed 19 tests. Development Host smoke verified live updates, Problems and configurable CodeLens. Visual checks used dark and High Contrast Light themes, including API method evidence. Export Route Report wrote a schema v1 JSON file through the save dialog, and the output was inspected. Next verify packaging, improve high-contrast inline code legibility and finish distribution documentation.

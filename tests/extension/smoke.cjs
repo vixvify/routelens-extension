@@ -68,6 +68,53 @@ exports.run = async function run() {
     false,
     'navigation only accepts discovered route IDs',
   );
+  assert.ok(
+    (await vscode.commands.getCommands()).includes('routelens.exportReport'),
+  );
+
+  const apiPath = path.join(workspace, 'app', 'active-api', 'route.ts');
+  await fs.mkdir(path.dirname(apiPath), { recursive: true });
+  await fs.writeFile(apiPath, 'export const helper = 1;');
+  const apiUri = vscode.Uri.file(apiPath);
+  const problems = () =>
+    vscode.languages
+      .getDiagnostics(apiUri)
+      .filter((item) => item.source === 'RouteLens');
+  await eventually(
+    () => problems().some(({ code }) => code === 'no-http-methods'),
+    'Problems Panel receives a route diagnostic',
+  );
+
+  await fs.writeFile(
+    apiPath,
+    'export function GET() { return new Response(null); }',
+  );
+  await eventually(
+    () => !problems().length,
+    'outdated diagnostic clears after a saved edit',
+  );
+  await vscode.workspace.openTextDocument(apiUri);
+  const lenses = async () =>
+    (
+      await vscode.commands.executeCommand(
+        'vscode.executeCodeLensProvider',
+        apiUri,
+        4,
+      )
+    ).filter((lens) => lens.command?.command === 'routelens.showRoute');
+  const [lens] = await lenses();
+  assert.match(lens?.command?.title ?? '', /GET/);
+  assert.equal(
+    await vscode.commands.executeCommand(
+      lens.command.command,
+      ...lens.command.arguments,
+    ),
+    true,
+  );
+  assert.equal(inspectorTabs().length, 1);
+  const config = vscode.workspace.getConfiguration('routelens.codeLens');
+  await config.update('enabled', false, vscode.ConfigurationTarget.Global);
+  assert.equal((await lenses()).length, 0, 'CodeLens follows its setting');
 };
 
 function inspectorTabs() {

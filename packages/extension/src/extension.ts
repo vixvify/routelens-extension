@@ -3,6 +3,8 @@ import { Inspector } from './webview/inspector';
 import { AnalysisService } from './services/analysis-service';
 import { RouteTree } from './providers/route-tree';
 import { registerCommands } from './commands/routes';
+import { publishProblems } from './providers/problems';
+import { registerRouteCodeLens } from './providers/route-lens';
 
 export function activate(context: vscode.ExtensionContext): void {
   const service = new AnalysisService();
@@ -12,14 +14,22 @@ export function activate(context: vscode.ExtensionContext): void {
     treeDataProvider: tree,
   });
   view.message = 'Discovering App Router projects…';
+  const problems = vscode.languages.createDiagnosticCollection('routelens');
   context.subscriptions.push(
     service,
     inspector,
     tree,
     view,
+    problems,
+    registerRouteCodeLens(service),
     registerCommands(service, inspector),
     service.onDidChange((state) => {
       tree.update(state);
+      publishProblems(
+        problems,
+        state.status === 'ready' ? state.analysis : undefined,
+        service.selectedProject?.root,
+      );
       view.description =
         state.status === 'ready' ? state.analysis.project.name : undefined;
       switch (state.status) {

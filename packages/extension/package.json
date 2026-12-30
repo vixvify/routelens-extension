@@ -53,6 +53,11 @@
         "icon": "$(folder-opened)"
       },
       {
+        "command": "routelens.exportReport",
+        "title": "Export Route Report",
+        "category": "RouteLens"
+      },
+      {
         "command": "routelens.showRoute",
         "title": "Show Route Details",
         "icon": "$(inspect)"
@@ -74,6 +79,17 @@
           "name": "Routes"
         }
       ]
+    },
+    "configuration": {
+      "title": "RouteLens",
+      "properties": {
+        "routelens.codeLens.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Show CodeLens annotations for analyzed App Router pages and route handlers."
+        }
+      }
     },
     "menus": {
       "commandPalette": [
@@ -97,6 +113,11 @@
           "command": "routelens.refresh",
           "when": "view == routelens.routes",
           "group": "navigation@3"
+        },
+        {
+          "command": "routelens.exportReport",
+          "when": "view == routelens.routes",
+          "group": "routelens"
         }
       ],
       "view/item/context": [
