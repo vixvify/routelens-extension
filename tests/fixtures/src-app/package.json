@@ -1,0 +1,7 @@
+{
+  "name": "src-app-fixture",
+  "private": true,
+  "devDependencies": {
+    "next": "^16.0.0"
+  }
+}
