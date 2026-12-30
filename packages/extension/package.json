@@ -1,0 +1,46 @@
+{
+  "name": "routelens",
+  "displayName": "RouteLens",
+  "description": "Inspect the routes, layouts, and handlers of a local Next.js App Router project.",
+  "version": "0.1.0",
+  "publisher": "routelens-local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --minify --outfile=dist/extension.cjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "routelens.openInspector",
+        "title": "Open Inspector",
+        "category": "RouteLens"
+      }
+    ]
+  },
+  "dependencies": {
+    "@routelens/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/vscode": "~1.95.0",
+    "esbuild": "^0.27.0"
+  }
+}
