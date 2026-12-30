@@ -36,6 +36,8 @@ export async function scanProject(
     routes: [],
     files: [],
     diagnostics: [],
+    observations: [],
+    slots: [],
   };
   const root = await realpath(project.root);
   let appPath = root;
@@ -113,6 +115,13 @@ export async function scanProject(
     }
 
     const layout = ownFiles.find((file) => file.kind === 'layout');
+    if (segments.at(-1)?.startsWith('@')) {
+      analysis.slots.push({
+        directory,
+        ownerDirectory: [appDir, ...segments.slice(0, -1)].join('/'),
+        fallback: ownFiles.find((file) => file.kind === 'default')?.source,
+      });
+    }
     const chain = layout ? [...layouts, layout.source] : layouts;
     const pageFiles = [
       ...specialFiles,
@@ -140,6 +149,7 @@ export async function scanProject(
         source: file.source,
         layouts: kind === 'page' ? chain : [],
         specialFiles: kind === 'page' ? pageFiles : [],
+        methods: [],
       };
       analysis.routes.push(route);
       analyzePattern(route, projection.invalid, analysis.diagnostics);

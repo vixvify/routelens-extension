@@ -36,6 +36,34 @@ export interface Parameter {
   kind: 'dynamic' | 'catch-all' | 'optional-catch-all';
 }
 
+export const httpMethods = [
+  'GET',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+  'HEAD',
+  'OPTIONS',
+] as const;
+
+export interface Method {
+  name: (typeof httpMethods)[number];
+  source: SourceLocation;
+}
+
+export interface Observation {
+  kind: 'directive' | 'export' | 'segment-config' | 'dynamic-api';
+  name: string;
+  evidence: string;
+  source: SourceLocation;
+}
+
+export interface Slot {
+  directory: string;
+  ownerDirectory: string;
+  fallback?: SourceLocation;
+}
+
 export interface Route {
   id: string;
   kind: 'page' | 'handler';
@@ -49,6 +77,8 @@ export interface Route {
   source: SourceLocation;
   layouts: SourceLocation[];
   specialFiles: SpecialFile[];
+  methods: Method[];
+  methodAnalysis?: 'complete' | 'partial';
 }
 
 export interface Diagnostic {
@@ -65,4 +95,6 @@ export interface Analysis {
   routes: Route[];
   files: SpecialFile[];
   diagnostics: Diagnostic[];
+  observations: Observation[];
+  slots: Slot[];
 }

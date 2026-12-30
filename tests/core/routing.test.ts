@@ -74,7 +74,7 @@ describe('App Router scanning', () => {
 
   it('uses project-relative src/app paths', async () => {
     const { routes } = await scanFixture('src-app');
-    expect(routes[0]).toMatchObject({
+    expect(routes.find((route) => route.urlPattern === '/')).toMatchObject({
       urlPattern: '/',
       source: { path: 'src/app/page.tsx' },
       layouts: [{ path: 'src/app/layout.tsx' }],
@@ -82,7 +82,7 @@ describe('App Router scanning', () => {
   });
 
   it('reports advanced branches without inventing interception URLs or slot conflicts', async () => {
-    const { routes, files, diagnostics } = await scanFixture('advanced');
+    const { routes, files, diagnostics, slots } = await scanFixture('advanced');
     const modal = routes.find((route) => route.interception);
     expect(modal).toMatchObject({
       urlPattern: null,
@@ -97,6 +97,13 @@ describe('App Router scanning', () => {
         ?.urlPattern,
     ).toBe('/feed/details');
     expect(files.some((file) => file.kind === 'default')).toBe(true);
+    expect(slots).toEqual([
+      {
+        directory: 'app/feed/@modal',
+        ownerDirectory: 'app/feed',
+        fallback: { path: 'app/feed/@modal/default.tsx', line: 1, column: 1 },
+      },
+    ]);
     expect(diagnostics.map(({ code }) => code)).toEqual(
       expect.arrayContaining(['parallel-route', 'intercepting-route']),
     );

@@ -1,4 +1,4 @@
-import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
+import { lstat, open, readdir, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import type { Dirent } from 'node:fs';
 import type { SourceLocation } from './types/model.js';
@@ -86,8 +86,27 @@ export async function readProjectFile(
   const file = await resolveProjectFile(root, path);
   if (!file) return null;
   try {
-    if ((await lstat(file)).size > limit) return null;
-    return await readFile(file, { encoding: 'utf8', signal });
+    const handle = await open(file, 'r');
+    try {
+      const stats = await handle.stat();
+      if (!stats.isFile() || stats.size > limit) return null;
+      const buffer = Buffer.alloc(stats.size + 1);
+      let offset = 0;
+      while (offset < buffer.length) {
+        signal?.throwIfAborted();
+        const { bytesRead } = await handle.read(
+          buffer,
+          offset,
+          buffer.length - offset,
+          offset,
+        );
+        if (!bytesRead) break;
+        offset += bytesRead;
+      }
+      return offset === stats.size ? buffer.toString('utf8', 0, offset) : null;
+    } finally {
+      await handle.close();
+    }
   } catch (error) {
     if (isMissing(error)) return null;
     throw error;

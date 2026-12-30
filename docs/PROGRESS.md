@@ -6,8 +6,8 @@ RouteLens inspects local Next.js App Router projects from the VS Code desktop ex
 | ------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1. Foundation             | Verified    | Workspace installs, lints, type-checks and builds. Development Host opens one inspector tab and reuses it.                                    |
 | 2. Routing core           | Verified    | Discover projects across workspace roots. Resolve standard routes and report filesystem layout and special-file relationships using fixtures. |
-| 3. API analysis           | In progress | Extract explicit HTTP method exports with locations. Exercise supported exports and uncertain cases.                                          |
-| 4. VS Code integration    | Pending     | Open one inspector from the Command Palette, select a project, browse and navigate routes, and refresh after saved file changes.              |
+| 3. API analysis           | Verified    | Extract explicit HTTP method exports with locations. Exercise supported exports and uncertain cases.                                          |
+| 4. VS Code integration    | In progress | Open one inspector from the Command Palette, select a project, browse and navigate routes, and refresh after saved file changes.              |
 | 5. Dashboard              | Pending     | Show real snapshots in five views. Verify search, details, source navigation, graph interactions and themed states.                           |
 | 6. Diagnostics and export | Pending     | Publish actionable diagnostics, show configurable CodeLens and export a relative-path JSON report.                                            |
 | 7. Release preparation    | Pending     | Run validation and a Development Host smoke test, build a VSIX, document coverage and configure CI.                                           |
@@ -22,4 +22,4 @@ RouteLens inspects local Next.js App Router projects from the VS Code desktop ex
 
 ## Current checkpoint
 
-Milestones 1 and 2 verified. Development Host opened and reused the inspector tab. `pnpm check` passed with nine discovery and routing tests, including multiple root layouts, conflict severity and filesystem changes. Next add AST observations, explicit HTTP exports and analysis caching.
+Milestones 1–3 verified. The Development Host opened and reused the inspector tab. pnpm check passed all 14 tests, including AST export locations, rendering evidence, refresh after edits and rejection of junctions outside the project. The Windows sandbox required an unsandboxed test run for junction creation. Next connect the analysis engine to VS Code.
