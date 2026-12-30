@@ -110,13 +110,11 @@ function InspectorApp() {
         {view === 'overview' && (
           <Overview
             analysis={analysis}
-            onBrowse={() => go('routes')}
-            onGraph={() => go('graph')}
             onDiagnostics={() => go('diagnostics')}
           />
         )}
         {view === 'routes' && <Explorer {...props} />}
-        {view === 'graph' && <RouteGraph {...props} />}
+        {view === 'graph' && <RouteGraph {...props} onInspect={(route) => { onSelect(route); go('routes'); }} />}
         {view === 'api' && <ApiInspector {...props} />}
         {view === 'diagnostics' && (
           <Diagnostics

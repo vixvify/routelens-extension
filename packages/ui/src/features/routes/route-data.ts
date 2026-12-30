@@ -1,15 +1,16 @@
-import type { Route } from '@routelens/core/model';
+import type { Method, Route } from '@routelens/core/model';
 
-export function matchesQuery(route: Route, query: string): boolean {
+export function matchesQuery(route: Route, query: string, methods: readonly Method[] = route.methods): boolean {
   const words = query.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   if (!words.length) return true;
   const text = [
     route.urlPattern,
     route.source.path,
+    `${route.source.path}:${route.source.line}:${route.source.column}`,
     route.kind,
     route.interception,
     ...route.parameters.map(({ name, kind }) => `${name} ${kind}`),
-    ...route.methods.map(
+    ...methods.map(
       ({ name, source }) =>
         `${name} ${source.path}:${source.line}:${source.column}`,
     ),

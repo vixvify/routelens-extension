@@ -11,7 +11,6 @@ import type { Analysis, Route } from '@routelens/core/model';
 import { Empty, Pagination, SourceLink } from '../../components/shared';
 import type { OpenSource, SelectRoute } from '../../components/shared';
 import { byUrl, matchesQuery, slicePage } from '../routes/route-data';
-import { RouteDetails } from '../routes/route-details';
 import { graphStructure } from './structure';
 import type { GraphEntry } from './structure';
 
@@ -49,11 +48,13 @@ export function RouteGraph({
   analysis,
   selected,
   onSelect,
+  onInspect,
   onOpen,
 }: {
   analysis: Analysis;
   selected?: Route;
   onSelect: SelectRoute;
+  onInspect: SelectRoute;
   onOpen: OpenSource;
 }) {
   const [query, setQuery] = useState('');
@@ -67,7 +68,10 @@ export function RouteGraph({
         .sort(byUrl),
     [analysis.routes, filter],
   );
-  const { currentPage, visible } = slicePage(routes, page, 90);
+  const { currentPage, visible } = useMemo(
+    () => slicePage(routes, page, 90),
+    [routes, page],
+  );
   const graph = useMemo(
     () => graphStructure(analysis.project.appDir, visible),
     [analysis.project.appDir, visible],
@@ -89,6 +93,12 @@ export function RouteGraph({
       <header className="section-heading">
         <h2>Route Graph</h2>
         <p>Edges show filesystem layout, group, and slot relationships.</p>
+        {graph.edges.some((edge) => edge.layoutLink) && (
+          <p>
+            Dashed edges link a page or layout to its enclosing layout across a
+            group or slot.
+          </p>
+        )}
       </header>
       <div className="toolbar">
         <input
@@ -109,7 +119,11 @@ export function RouteGraph({
             <ReactFlow
               key={`${filter}:${currentPage}:${analysis.project.appDir}`}
               nodes={nodes}
-              edges={graph.edges}
+              edges={graph.edges.map((edge) =>
+                edge.layoutLink
+                  ? { ...edge, style: { strokeDasharray: '5 4' } }
+                  : edge,
+              )}
               nodeTypes={nodeTypes}
               nodesDraggable={false}
               nodesConnectable={false}
@@ -155,18 +169,14 @@ export function RouteGraph({
             {active.source && (
               <SourceLink source={active.source} onOpen={onOpen} />
             )}
+            {active.route && (
+              <button type="button" className="quiet-button" onClick={() => onInspect(active.route!)}>
+                Inspect route
+              </button>
+            )}
           </div>
         )}
       </div>
-      {active?.route && (
-        <div className="graph-details">
-          <RouteDetails
-            route={active.route}
-            analysis={analysis}
-            onOpen={onOpen}
-          />
-        </div>
-      )}
     </div>
   );
 }

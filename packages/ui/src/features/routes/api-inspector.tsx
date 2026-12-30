@@ -1,20 +1,14 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { httpMethods } from '@routelens/core/model';
-import type { Analysis, Route } from '@routelens/core/model';
+import type { Analysis } from '@routelens/core/model';
 import { Empty, Pagination } from '../../components/shared';
 import type { OpenSource, SelectRoute } from '../../components/shared';
+import { apiEntries } from './api-data';
+import { slicePage } from './route-data';
 import { RouteDetails } from './route-details';
-import { RouteRow } from './explorer';
-import { byUrl, matchesQuery, slicePage } from './route-data';
 
-export function ApiInspector({
-  analysis,
-  selected,
-  onSelect,
-  onOpen,
-}: {
+export function ApiInspector({ analysis, onSelect, onOpen }: {
   analysis: Analysis;
-  selected?: Route;
   onSelect: SelectRoute;
   onOpen: OpenSource;
 }) {
@@ -22,111 +16,64 @@ export function ApiInspector({
   const [method, setMethod] = useState('');
   const [pattern, setPattern] = useState('');
   const [page, setPage] = useState(0);
+  const [selection, setSelection] = useState('');
   const deferredQuery = useDeferredValue(query);
-  const handlers = useMemo(
-    () =>
-      analysis.routes
-        .filter(
-          (route) =>
-            route.kind === 'handler' &&
-            matchesQuery(route, deferredQuery) &&
-            (!method || route.methods.some(({ name }) => name === method)) &&
-            (!pattern ||
-              (pattern === 'dynamic'
-                ? route.parameters.length > 0
-                : route.urlPattern !== null && !route.parameters.length)),
-        )
-        .sort(byUrl),
+  const entries = useMemo(
+    () => apiEntries(analysis.routes, deferredQuery, method, pattern),
     [analysis.routes, deferredQuery, method, pattern],
   );
-  const { visible, currentPage } = slicePage(handlers, page, 80);
+  const { visible, currentPage } = slicePage(entries, page, 80);
+  const active = entries.find(({ key }) => key === selection);
+
   return (
     <div>
-      <header className="section-heading">
-        <h2>API Inspector</h2>
-        <p>
-          Search route handlers by endpoint, parameter, file path, or export
-          location.
-        </p>
-      </header>
+      <header className="section-heading"><h2>API Inspector</h2></header>
       <div className="toolbar">
-        <input
-          type="search"
-          aria-label="Search endpoints"
-          placeholder="Endpoint, parameter, or file:line"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setPage(0);
-          }}
-        />
-        <select
-          aria-label="Filter HTTP method"
-          value={method}
-          onChange={(event) => {
-            setMethod(event.target.value);
-            setPage(0);
-          }}
-        >
-          <option value="">All HTTP methods</option>
-          {httpMethods.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
+        <input type="search" aria-label="Search endpoints" placeholder="Endpoint, parameter, or file:line" value={query} onChange={(event) => {
+          setQuery(event.target.value);
+          setPage(0);
+        }} />
+        <select aria-label="Filter HTTP method" value={method} onChange={(event) => {
+          setMethod(event.target.value);
+          setPage(0);
+        }}>
+          <option value="">All methods</option>
+          {httpMethods.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
-        <select
-          aria-label="Filter endpoint parameters"
-          value={pattern}
-          onChange={(event) => {
-            setPattern(event.target.value);
-            setPage(0);
-          }}
-        >
+        <select aria-label="Filter endpoint parameters" value={pattern} onChange={(event) => {
+          setPattern(event.target.value);
+          setPage(0);
+        }}>
           <option value="">All URL patterns</option>
           <option value="static">Static patterns</option>
           <option value="dynamic">Dynamic patterns</option>
         </select>
       </div>
       <div className="split">
-        <section className="panel min-w-0" aria-label="Endpoints">
+        <section className="panel result-pane" aria-label="HTTP methods and endpoints">
           {visible.length ? (
-            <ul className="result-list">
-              {visible.map((route) => (
-                <RouteRow
-                  key={route.id}
-                  route={route}
-                  selected={selected?.id === route.id}
-                  onSelect={onSelect}
-                  onOpen={onOpen}
-                />
-              ))}
-            </ul>
-          ) : (
-            <Empty
-              title={
-                query || method || pattern
-                  ? 'No matching endpoints'
-                  : 'No route handlers found'
-              }
-            >
-              {query || method || pattern
-                ? 'Adjust the search or filters.'
-                : 'RouteLens discovers endpoints defined in App Router route files.'}
-            </Empty>
-          )}
-          <Pagination
-            count={handlers.length}
-            size={80}
-            page={currentPage}
-            onPage={setPage}
-          />
+            <>
+              <div className="endpoint-columns" aria-hidden="true"><span>Method</span><span>Endpoint</span></div>
+              <ul className="result-list">
+                {visible.map(({ key, route, method: entryMethod }) => (
+                  <li key={key} className={`route-row ${key === active?.key ? 'chosen' : ''}`}>
+                    <button type="button" className="endpoint-entry" aria-pressed={key === active?.key} onClick={() => {
+                      setSelection(key);
+                      onSelect(route);
+                    }}>
+                      <span className={entryMethod ? 'method' : 'muted'}>{entryMethod?.name ?? 'Unresolved'}</span>
+                      <code>{route.urlPattern ?? route.directory}</code>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : <Empty title={query || method || pattern ? 'No matching endpoints' : 'No route handlers found'}>
+            {query || method || pattern ? 'Adjust the search or filters.' : undefined}
+          </Empty>}
+          <Pagination count={entries.length} size={80} page={currentPage} onPage={setPage} />
         </section>
-        <RouteDetails
-          route={selected?.kind === 'handler' ? selected : undefined}
-          analysis={analysis}
-          onOpen={onOpen}
-        />
+        <RouteDetails key={active?.key} route={active?.route} focusMethod={active?.method ?? null} analysis={analysis} onOpen={onOpen} />
       </div>
     </div>
   );

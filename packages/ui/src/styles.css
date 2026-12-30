@@ -33,6 +33,11 @@ code {
     monospace
   );
 }
+.inspector :where(code) {
+  color: inherit;
+  padding: 0;
+  background: transparent;
+}
 button,
 input,
 select {
@@ -242,15 +247,12 @@ select {
 .stat dt {
   color: var(--muted);
 }
-.stat button {
+.stat dd {
   font-size: clamp(24px, 4vw, 34px);
   font-weight: 650;
   line-height: 1.1;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
-}
-.stat button:hover {
-  color: var(--accent);
 }
 .overview-columns {
   display: grid;

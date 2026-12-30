@@ -1,0 +1,71 @@
+# RouteLens
+
+RouteLens is a local VS Code inspector for Next.js App Router projects. It reads the filesystem and TypeScript syntax to show public route patterns, layout ancestry, and HTTP method exports. You can inspect a project without installing its dependencies or starting its development server.
+
+## Install and use
+
+RouteLens targets VS Code desktop 1.95 or newer. Build the VSIX from this repository, then run **Extensions: Install from VSIX…** and choose `.artifacts/routelens-0.1.0.vsix`. The package uses a local development publisher identifier.
+
+1. Open a trusted workspace with a Next.js project.
+2. Open the Command Palette with **Ctrl+Shift+P** or **Cmd+Shift+P** and run **RouteLens: Open Inspector**.
+3. Select a project if several are present. Use **Route Explorer** to search by URL or source, **Route Graph** to trace layout and group relationships, and **API Inspector** to inspect explicit HTTP exports.
+4. Select a route for details. Click a source path to open the file at the reported location.
+
+The RouteLens Activity Bar view shows App Router folders, groups, pages, handlers, and special files. It offers quick search through **RouteLens: Go to Route**. Saved edits refresh the analysis. Use **RouteLens: Refresh Analysis** to rescan project metadata or **RouteLens: Select Project** to switch projects.
+
+Use **RouteLens: Export Route Report** to save a versioned JSON snapshot containing routes, explicit methods, layout relationships, diagnostics, and observations. Source paths are relative to the selected project. RouteLens shows findings in **Problems** and adds CodeLens annotations once the inspector or tree activates analysis. Set `routelens.codeLens.enabled` to `false` to hide the annotations.
+
+## Supported conventions
+
+| Area           | Support                                                                                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Discovery      | `app/`, `src/app/`, nested projects, and multi-root workspaces. A root `app/` takes precedence over `src/app/`.                                             |
+| Route patterns | Static, dynamic, catch-all, optional catch-all, route groups, private folders, and encoded leading underscores.                                             |
+| Special files  | `page`, `layout`, `template`, `loading`, `error`, `global-error`, `not-found`, `default`, and `route`; default extensions `.tsx`, `.ts`, `.jsx`, and `.js`. |
+| Layouts        | Filesystem ancestry, independent root layouts, and associated special files.                                                                                |
+| HTTP methods   | Explicit local function and variable exports and named local aliases for GET, POST, PUT, PATCH, DELETE, HEAD, and OPTIONS.                                  |
+| Rendering      | Source observations for client directives, segment configuration, `generateStaticParams`, and calls to supported named Next.js imports.                     |
+| Diagnostics    | Confirmed route conflicts, unresolved patterns, ambiguous special files, and incomplete HTTP export or configuration analysis.                              |
+
+## Known limitations
+
+- Named slots are shown as structural branches. Slot fallbacks are listed where discovered. Interception markers are identified and their target URLs remain unresolved.
+- Runtime layout composition, rewrites, redirects, base paths, build output, and runtime rendering modes are outside the static route model. Page extensions are recognized from a literal array in an exported config object or simple local constant. Opaque configuration falls back to the default extensions with a warning.
+- Re-exports across module boundaries, wildcard exports, and imported handlers may be partial. Next.js may supply methods automatically. Rendering observations show file-level evidence.
+- Analysis covers local App Router projects. Pages Router and Middleware or Proxy matcher inspection are deferred. VS Code Workspace Trust controls activation. Linked directories and files are skipped.
+- HTTP and rendering syntax inspection covers JS and TS source files up to 1 MiB. Non-JS/TS conventions configured by a literal extension can be detected structurally.
+
+See `docs/routing-support.md` for details on URL projection, evidence, and analysis boundaries.
+
+## Develop and package
+
+Use Node.js 24 LTS, pnpm 10.28.2, and VS Code desktop.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check
+```
+
+Choose **Run RouteLens** in VS Code's Run and Debug view and press **F5**. The Extension Development Host opens `examples/demo`. Run **RouteLens: Open Inspector** in that window.
+
+For local packaging and installation, run
+
+```sh
+pnpm package:vsix
+code --install-extension .artifacts/routelens-0.1.0.vsix
+```
+
+Set `ROUTELENS_VSCODE_EXECUTABLE` to the desktop executable path and run `pnpm test:host` after a build to run the smoke test in an isolated profile. On Windows, use the path to `Code.exe`.
+
+## Architecture
+
+| Path                        | Responsibility                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `packages/core`             | Node filesystem discovery, route projection, diagnostics, TypeScript AST analysis, and report schema. |
+| `packages/extension`        | VS Code commands, tree, CodeLens, Problems, watching, safe source navigation, and Webview hosting.    |
+| `packages/ui`               | React, Tailwind CSS, and React Flow inspector compiled by Vite.                                       |
+| `examples`, `tests`, `docs` | Demo project, fixtures and verification, and support documentation.                                   |
+
+RouteLens runs within VS Code, reads source locally, and has no telemetry, external service, or project runtime dependency. It writes a report only when you choose a destination.
+
+See `CONTRIBUTING.md` for the development workflow and `SECURITY.md` for private reporting guidance. RouteLens is distributed under the MIT License.

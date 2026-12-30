@@ -19,6 +19,30 @@ async function fixture(name: string) {
   return new ProjectAnalyzer().analyze(project);
 }
 
+it('keeps grouped handlers outside the page layout chain', async () => {
+  const { routes, project } = await fixture('advanced');
+  const { edges } = graphStructure(project.appDir, routes);
+  expect(edges).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ source: 'app', target: 'group:app/(public)' }),
+      expect.objectContaining({
+        source: 'group:app/(public)',
+        target: 'entry:app/(public)/contact/route.ts',
+      }),
+      expect.objectContaining({
+        source: 'layout:app',
+        target: 'entry:app/(public)/about/page.tsx',
+        layoutLink: true,
+      }),
+    ]),
+  );
+  expect(
+    edges.filter(
+      ({ target }) => target === 'entry:app/(public)/contact/route.ts',
+    ),
+  ).toHaveLength(1);
+});
+
 it('maps independent root layouts, groups and leaves into a structural graph', async () => {
   const { routes, project } = await fixture('standard');
   const { nodes, edges } = graphStructure(project.appDir, routes);

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Analysis, Diagnostic } from '@routelens/core/model';
-import { Empty, Pagination, Severity, SourceLink } from '../components/shared';
+import { DiagnosticEntry, Empty, Pagination } from '../components/shared';
 import type { OpenSource, SelectRoute } from '../components/shared';
 import { slicePage } from './routes/route-data';
 
@@ -37,7 +37,6 @@ export function Diagnostics({
     <div>
       <header className="section-heading">
         <h2>Diagnostics</h2>
-        <p>Routing issues and analysis limits with source evidence.</p>
       </header>
       <div className="toolbar">
         <select
@@ -59,17 +58,7 @@ export function Diagnostics({
           <ul className="diagnostic-list">
             {visible.map((item, index) => (
               <li key={`${item.source.path}:${item.code}:${index}`}>
-                <div className="diagnostic-heading">
-                  <Severity severity={item.severity} />
-                  <h3>{item.message}</h3>
-                </div>
-                <p className="muted evidence">{item.evidence}</p>
-                <div className="diagnostic-links">
-                  {item.code === 'unreadable-directory' ? (
-                    <code>{item.source.path}</code>
-                  ) : (
-                    <SourceLink source={item.source} onOpen={onOpen} />
-                  )}
+                <DiagnosticEntry item={item} onOpen={onOpen}>
                   {item.routeIds?.map((id) => {
                     const route = routes.get(id);
                     return (
@@ -85,7 +74,7 @@ export function Diagnostics({
                       )
                     );
                   })}
-                </div>
+                </DiagnosticEntry>
               </li>
             ))}
           </ul>

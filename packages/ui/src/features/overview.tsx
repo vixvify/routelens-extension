@@ -2,13 +2,9 @@ import type { Analysis } from '@routelens/core/model';
 
 export function Overview({
   analysis,
-  onBrowse,
-  onGraph,
   onDiagnostics,
 }: {
   analysis: Analysis;
-  onBrowse: () => void;
-  onGraph: () => void;
   onDiagnostics: () => void;
 }) {
   const { routes, files, diagnostics } = analysis;
@@ -23,56 +19,41 @@ export function Overview({
     {
       label: 'Pages',
       count: routes.filter(({ kind }) => kind === 'page').length,
-      action: onBrowse,
     },
     {
       label: 'API handlers',
       count: routes.filter(({ kind }) => kind === 'handler').length,
-      action: onBrowse,
     },
     {
       label: 'Static patterns',
       count: known.filter(({ parameters }) => !parameters.length).length,
-      action: onBrowse,
     },
     {
       label: 'Dynamic patterns',
       count: known.filter(({ parameters }) => parameters.length).length,
-      action: onBrowse,
     },
     {
       label: 'Layouts',
       count: files.filter(({ kind }) => kind === 'layout').length,
-      action: onGraph,
     },
-    { label: 'Diagnostics', count: diagnostics.length, action: onDiagnostics },
+    { label: 'Diagnostics', count: diagnostics.length },
   ];
   return (
     <div className="overview">
       <header className="project-heading">
         <code className="app-path">{analysis.project.appDir}/</code>
         <h2>{analysis.project.name}</h2>
-        <p>Next.js App Router structure</p>
       </header>
       <dl className="stats" aria-label="Project statistics">
-        {counts.map(({ label, count, action }) => (
+        {counts.map(({ label, count }) => (
           <div className="stat" key={label}>
             <dt>{label}</dt>
-            <dd>
-              <button
-                type="button"
-                aria-label={`View ${count} ${label.toLowerCase()}`}
-                onClick={action}
-              >
-                {count}
-              </button>
-            </dd>
+            <dd>{count}</dd>
           </div>
         ))}
       </dl>
-      <div className="overview-columns">
-        <section className="panel overview-section">
-          <h3>Routing coverage</h3>
+      <details className="overview-coverage">
+          <summary>Routing coverage</summary>
           <dl className="coverage">
             <div>
               <dt>URL patterns</dt>
@@ -92,8 +73,8 @@ export function Overview({
               </dd>
             </div>
           </dl>
-        </section>
-        <section className="panel overview-section">
+      </details>
+        <section className="overview-section">
           <h3>Analysis status</h3>
           <p>
             {diagnostics.length
@@ -131,7 +112,6 @@ export function Overview({
             </button>
           )}
         </section>
-      </div>
     </div>
   );
 }

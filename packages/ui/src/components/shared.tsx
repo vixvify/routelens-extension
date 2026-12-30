@@ -54,6 +54,24 @@ export function Severity({ severity }: { severity: Diagnostic['severity'] }) {
   );
 }
 
+export function DiagnosticEntry({ item, onOpen, children }: {
+  item: Diagnostic;
+  onOpen: OpenSource;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <div className="diagnostic-heading"><Severity severity={item.severity} /><p>{item.message}</p></div>
+      {item.code === 'unreadable-directory' ? <code>{item.source.path}</code> : <SourceLink source={item.source} onOpen={onOpen} />}
+      <details className="evidence-disclosure">
+        <summary>Evidence</summary>
+        <p className="muted evidence">{item.evidence}</p>
+        {children && <div className="diagnostic-links">{children}</div>}
+      </details>
+    </>
+  );
+}
+
 export function RouteKind({ route }: { route: Route }) {
   return (
     <span className={`route-kind ${route.kind}`}>

@@ -54,10 +54,6 @@ export function Explorer({ analysis, selected, onSelect, onOpen }: Props) {
     <div>
       <header className="section-heading">
         <h2>Route Explorer</h2>
-        <p>
-          Filter public patterns and browse the filesystem branches that define
-          them.
-        </p>
       </header>
       <div className="toolbar">
         <input
@@ -119,7 +115,7 @@ export function Explorer({ analysis, selected, onSelect, onOpen }: Props) {
         </div>
       </div>
       <div className="split">
-        <section className="panel min-w-0" aria-label="Routes">
+        <section className="panel result-pane" aria-label="Routes">
           {visible.length === 0 ? (
             <Empty title="No routes match">Check the search and filters.</Empty>
           ) : mode === 'list' ? (
@@ -149,13 +145,13 @@ export function Explorer({ analysis, selected, onSelect, onOpen }: Props) {
             onPage={setPage}
           />
         </section>
-        <RouteDetails route={selected} analysis={analysis} onOpen={onOpen} />
+        <RouteDetails key={selected?.id} route={selected} analysis={analysis} onOpen={onOpen} />
       </div>
     </div>
   );
 }
 
-export function RouteRow({
+function RouteRow({
   route,
   selected,
   onSelect,
@@ -179,22 +175,7 @@ export function RouteRow({
           {route.urlPattern ?? route.segments.at(-1) ?? 'Unresolved URL'}
         </code>
       </button>
-      <div className="row-meta">
-        <SourceLink source={route.source} onOpen={onOpen} />
-        {route.methods.map(({ name }) => (
-          <span className="method" key={name}>
-            {name}
-          </span>
-        ))}
-        {route.layouts.length > 0 && (
-          <span>
-            {route.layouts.length}{' '}
-            {route.layouts.length === 1 ? 'layout' : 'layouts'}
-          </span>
-        )}
-        {route.slots.length > 0 && <span>Slot</span>}
-        {route.interception && <span>Interception</span>}
-      </div>
+      <SourceLink source={route.source} onOpen={onOpen} />
     </li>
   );
 }

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { realpath } from 'node:fs/promises';
 import { basename } from 'node:path';
 import * as vscode from 'vscode';
 import {
@@ -164,6 +165,8 @@ export class AnalysisService implements vscode.Disposable {
     )
       return false;
     try {
+      if (relativePath(project.root, await realpath(project.root)) !== '')
+        return false;
       const file = await resolveProjectFile(project.root, source.path);
       if (
         this.state.status !== 'ready' ||
@@ -253,6 +256,9 @@ export class AnalysisService implements vscode.Disposable {
         ...base,
       });
     } else {
+      if (relativePath(project.root, await realpath(project.root)) !== '') {
+        throw new Error('Project root changed during inspection.');
+      }
       const analysis = await this.analyzer.analyze(project, signal);
       signal.throwIfAborted();
       this.publish({ status: 'ready', snapshot, analysis, ...base });
@@ -264,16 +270,20 @@ export class AnalysisService implements vscode.Disposable {
     selectedProjectId: string | null;
   } {
     return {
-      projects: [...this.byId].map(([id, project]) => ({
-        id,
-        name: project.name,
-        appDir: project.appDir,
-        location:
-          vscode.workspace.asRelativePath(
-            vscode.Uri.file(project.root),
-            true,
-          ) || basename(project.root),
-      })),
+      projects: [...this.byId].map(([id, project]) => {
+        const folder = (vscode.workspace.workspaceFolders ?? [])
+          .filter(
+            ({ uri }) =>
+              uri.scheme === 'file' && isInside(uri.fsPath, project.root),
+          )
+          .sort((a, b) => b.uri.fsPath.length - a.uri.fsPath.length)[0];
+        const location = folder
+          ? [folder.name, relativePath(folder.uri.fsPath, project.root)]
+              .filter(Boolean)
+              .join('/')
+          : basename(project.root);
+        return { id, name: project.name, appDir: project.appDir, location };
+      }),
       selectedProjectId: this.selectedProjectId,
     };
   }

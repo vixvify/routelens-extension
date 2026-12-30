@@ -115,6 +115,20 @@ describe('TypeScript source analysis', () => {
       );
       await writeFile(
         config,
+        'const config = { pageExtensions: ["web.tsx"] }; export default config;',
+      );
+      expect((await analyzer.analyze(project)).routes[0]?.source.path).toBe(
+        'app/page.web.tsx',
+      );
+      await writeFile(
+        config,
+        'const config = { pageExtensions: ["web.tsx"] }; config.pageExtensions.push("mdx"); export default config;',
+      );
+      expect((await analyzer.analyze(project)).diagnostics[0]?.code).toBe(
+        'unresolved-page-extensions',
+      );
+      await writeFile(
+        config,
         'export default loadConfig({ pageExtensions: ["web.tsx"] });',
       );
       const partial = await analyzer.analyze(project);

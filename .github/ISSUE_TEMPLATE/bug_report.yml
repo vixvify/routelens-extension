@@ -1,0 +1,23 @@
+name: Bug report
+description: Report incorrect route analysis or an inspector problem
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: RouteLens, VS Code, and Next.js versions and your operating system.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: fixture
+    attributes:
+      label: Minimal fixture and steps
+      description: Include a small directory tree or synthetic source that reproduces the issue. Remove private paths and sensitive values.
+    validations:
+      required: true

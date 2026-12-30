@@ -8,6 +8,7 @@ export default defineConfig({
   base: './',
   build: {
     modulePreload: false,
+    license: { fileName: 'third-party-licenses.md' },
     outDir: fileURLToPath(
       new URL('../extension/dist/webview', import.meta.url),
     ),
