@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -13,7 +13,19 @@ if (!executable)
 const root = fileURLToPath(new URL('..', import.meta.url));
 const profile = await mkdtemp(join(tmpdir(), 'routelens-smoke-'));
 try {
-  const workspace = process.argv[2] ?? root;
+  const workspace = join(profile, 'workspace');
+  await cp(join(root, 'tests', 'fixtures', 'standard'), workspace, {
+    recursive: true,
+  });
+  const settings = join(profile, 'profile', 'User');
+  await mkdir(settings, { recursive: true });
+  await writeFile(
+    join(settings, 'settings.json'),
+    JSON.stringify({
+      'chat.disableAIFeatures': true,
+      'telemetry.telemetryLevel': 'off',
+    }),
+  );
   const args = [
     workspace,
     '--user-data-dir',

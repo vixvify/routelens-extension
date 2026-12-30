@@ -7,6 +7,14 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./src/index.ts"
+    },
+    "./model": {
+      "types": "./src/types/model.ts",
+      "import": "./src/types/model.ts"
+    },
+    "./protocol": {
+      "types": "./src/types/protocol.ts",
+      "import": "./src/types/protocol.ts"
     }
   },
   "scripts": {

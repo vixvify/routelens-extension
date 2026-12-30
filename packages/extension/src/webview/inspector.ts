@@ -1,10 +1,27 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
+import { parseClientMessage } from '@routelens/core/protocol';
+import type { HostMessage } from '@routelens/core/protocol';
+import type { AnalysisService } from '../services/analysis-service';
 
 export class Inspector implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
+  private routeId: string | null = null;
+  private readonly listener: vscode.Disposable;
 
-  constructor(private readonly extensionUri: vscode.Uri) {}
+  constructor(
+    private readonly extensionUri: vscode.Uri,
+    private readonly service: AnalysisService,
+  ) {
+    this.listener = service.onDidChange((state) => {
+      if (this.routeId && !service.route(this.routeId)) this.routeId = null;
+      this.post(
+        state.status === 'error'
+          ? { type: 'analysisError', state }
+          : { type: 'analysisUpdated', state, routeId: this.routeId },
+      );
+    });
+  }
 
   show(): void {
     if (this.panel) {
@@ -23,7 +40,34 @@ export class Inspector implements vscode.Disposable {
       },
     );
     this.panel = panel;
+    const receiver = panel.webview.onDidReceiveMessage((incoming: unknown) => {
+      const message = parseClientMessage(incoming);
+      if (!message) return;
+      switch (message.type) {
+        case 'ready':
+          this.post({
+            type: 'initialAnalysis',
+            state: this.service.state,
+            routeId: this.routeId,
+          });
+          break;
+        case 'refresh':
+          void this.service.refresh();
+          break;
+        case 'selectProject':
+          void this.service.selectProject(message.projectId);
+          break;
+        case 'selectRoute':
+          if (this.service.route(message.routeId, message.snapshot))
+            this.routeId = message.routeId;
+          break;
+        case 'openSource':
+          void this.service.openSource(message.source, message.snapshot);
+          break;
+      }
+    });
     panel.onDidDispose(() => {
+      receiver.dispose();
       this.panel = undefined;
     });
     const nonce = randomBytes(16).toString('base64');
@@ -48,5 +92,15 @@ export class Inspector implements vscode.Disposable {
 
   dispose(): void {
     this.panel?.dispose();
+    this.listener.dispose();
+  }
+
+  selectRoute(routeId: string): void {
+    this.routeId = routeId;
+    this.post({ type: 'routeSelected', routeId });
+  }
+
+  private post(message: HostMessage): void {
+    void this.panel?.webview.postMessage(message);
   }
 }

@@ -33,8 +33,80 @@
         "command": "routelens.openInspector",
         "title": "Open Inspector",
         "category": "RouteLens"
+      },
+      {
+        "command": "routelens.refresh",
+        "title": "Refresh Analysis",
+        "category": "RouteLens",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "routelens.goToRoute",
+        "title": "Go to Route",
+        "category": "RouteLens",
+        "icon": "$(search)"
+      },
+      {
+        "command": "routelens.selectProject",
+        "title": "Select Project",
+        "category": "RouteLens",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "routelens.showRoute",
+        "title": "Show Route Details",
+        "icon": "$(inspect)"
       }
-    ]
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "routelens",
+          "title": "RouteLens",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "routelens": [
+        {
+          "id": "routelens.routes",
+          "name": "Routes"
+        }
+      ]
+    },
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "routelens.showRoute",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "routelens.selectProject",
+          "when": "view == routelens.routes",
+          "group": "navigation@1"
+        },
+        {
+          "command": "routelens.goToRoute",
+          "when": "view == routelens.routes",
+          "group": "navigation@2"
+        },
+        {
+          "command": "routelens.refresh",
+          "when": "view == routelens.routes",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "routelens.showRoute",
+          "when": "view == routelens.routes && viewItem == routelens.route",
+          "group": "inline"
+        }
+      ]
+    }
   },
   "dependencies": {
     "@routelens/core": "workspace:*"

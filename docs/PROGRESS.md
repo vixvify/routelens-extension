@@ -7,8 +7,8 @@ RouteLens inspects local Next.js App Router projects from the VS Code desktop ex
 | 1. Foundation             | Verified    | Workspace installs, lints, type-checks and builds. Development Host opens one inspector tab and reuses it.                                    |
 | 2. Routing core           | Verified    | Discover projects across workspace roots. Resolve standard routes and report filesystem layout and special-file relationships using fixtures. |
 | 3. API analysis           | Verified    | Extract explicit HTTP method exports with locations. Exercise supported exports and uncertain cases.                                          |
-| 4. VS Code integration    | In progress | Open one inspector from the Command Palette, select a project, browse and navigate routes, and refresh after saved file changes.              |
-| 5. Dashboard              | Pending     | Show real snapshots in five views. Verify search, details, source navigation, graph interactions and themed states.                           |
+| 4. VS Code integration    | Verified    | Open one inspector from the Command Palette, select a project, browse and navigate routes, and refresh after saved file changes.              |
+| 5. Dashboard              | In progress | Show real snapshots in five views. Verify search, details, source navigation, graph interactions and themed states.                           |
 | 6. Diagnostics and export | Pending     | Publish actionable diagnostics, show configurable CodeLens and export a relative-path JSON report.                                            |
 | 7. Release preparation    | Pending     | Run validation and a Development Host smoke test, build a VSIX, document coverage and configure CI.                                           |
 
@@ -22,4 +22,4 @@ RouteLens inspects local Next.js App Router projects from the VS Code desktop ex
 
 ## Current checkpoint
 
-Milestones 1–3 verified. The Development Host opened and reused the inspector tab. pnpm check passed all 14 tests, including AST export locations, rendering evidence, refresh after edits and rejection of junctions outside the project. The Windows sandbox required an unsandboxed test run for junction creation. Next connect the analysis engine to VS Code.
+Milestones 1–4 verified. pnpm check passed 15 tests. The Development Host smoke test opened and reused the inspector, navigated to the fixture source and observed creation, rename and deletion through live watching. Windows held a directory open when its source was visible, so the watcher test now checks route selection before moving its fixture. Next build the dashboard views.

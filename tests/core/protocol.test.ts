@@ -1,0 +1,33 @@
+import { expect, it } from 'vitest';
+import { parseClientMessage } from '../../packages/core/src/types/protocol.js';
+
+it('validates intent, identity, snapshot and source location fields', () => {
+  const source = { path: 'app/page.tsx', line: 1, column: 1 };
+  expect(
+    parseClientMessage({ type: 'openSource', source, snapshot: 2 }),
+  ).toEqual({ type: 'openSource', source, snapshot: 2 });
+  expect(
+    parseClientMessage({
+      type: 'selectRoute',
+      routeId: source.path,
+      snapshot: 0,
+    }),
+  ).toBeNull();
+  expect(
+    parseClientMessage({
+      type: 'openSource',
+      source: { ...source, line: -1 },
+      snapshot: 2,
+    }),
+  ).toBeNull();
+  expect(
+    parseClientMessage({
+      type: 'executeCommand',
+      command: 'workbench.action.closeActiveEditor',
+    }),
+  ).toBeNull();
+  expect(
+    parseClientMessage({ type: 'selectProject', projectId: ['local'] }),
+  ).toBeNull();
+  expect(parseClientMessage(null)).toBeNull();
+});
