@@ -1,0 +1,96 @@
+import type { ReactNode } from 'react';
+import type { Diagnostic, Route, SourceLocation } from '@routelens/core/model';
+
+export type OpenSource = (source: SourceLocation) => void;
+export type SelectRoute = (route: Route) => void;
+
+export function Empty({
+  title,
+  children,
+}: {
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="empty">
+      <h2>{title}</h2>
+      {children && <p>{children}</p>}
+    </div>
+  );
+}
+
+export function SourceLink({
+  source,
+  onOpen,
+  children,
+}: {
+  source: SourceLocation;
+  onOpen: OpenSource;
+  children?: ReactNode;
+}) {
+  return (
+    <button
+      className="source-link"
+      type="button"
+      title={`Open ${source.path} at line ${source.line}`}
+      onClick={() => onOpen(source)}
+    >
+      <code>
+        {children ?? (
+          <>
+            {source.path}
+            {source.line > 1 ? `:${source.line}` : ''}
+          </>
+        )}
+      </code>
+    </button>
+  );
+}
+
+export function Severity({ severity }: { severity: Diagnostic['severity'] }) {
+  const titles = { error: 'Error', warning: 'Warning', info: 'Info' };
+  return (
+    <span className={`severity severity-${severity}`}>{titles[severity]}</span>
+  );
+}
+
+export function RouteKind({ route }: { route: Route }) {
+  return (
+    <span className={`route-kind ${route.kind}`}>
+      {route.kind === 'handler' ? 'API' : 'Page'}
+    </span>
+  );
+}
+
+export function Pagination({
+  count,
+  size,
+  page,
+  onPage,
+}: {
+  count: number;
+  size: number;
+  page: number;
+  onPage: (page: number) => void;
+}) {
+  if (count <= size) return null;
+  return (
+    <div className="pagination">
+      <p>
+        {page * size + 1}–{Math.min(count, (page + 1) * size)} of {count}
+      </p>
+      <div className="flex gap-2">
+        <button type="button" disabled={!page} onClick={() => onPage(page - 1)}>
+          Previous
+        </button>
+        <button
+          type="button"
+          disabled={(page + 1) * size >= count}
+          onClick={() => onPage(page + 1)}
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  );
+}
