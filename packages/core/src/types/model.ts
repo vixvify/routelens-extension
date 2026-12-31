@@ -98,7 +98,14 @@ export interface Diagnostic {
   routeIds?: string[];
 }
 
+export interface MetadataField {
+  key: string;
+  value: string | null;
+  source: SourceLocation;
+}
+
 export interface Analysis {
+  metadata: MetadataField[];
   project: { name: string; appDir: AppDirectory };
   routes: Route[];
   files: SpecialFile[];

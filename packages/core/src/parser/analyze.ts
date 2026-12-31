@@ -11,6 +11,7 @@ import { httpMethods } from '../types/model.js';
 import type {
   Analysis,
   Diagnostic,
+  MetadataField,
   Method,
   Observation,
   Project,
@@ -18,11 +19,13 @@ import type {
 } from '../types/model.js';
 import { inspectPageExtensions } from './config.js';
 import { inspectExports, isPotentialHandler } from './exports.js';
+import { inspectMetadata } from './metadata.js';
 import { observeRendering } from './observations.js';
 import { location, parseSource } from './syntax.js';
 
 interface FileAnalysis {
   fingerprint: string;
+  metadata: MetadataField[];
   methods: Method[];
   observations: Observation[];
   uncertain: Diagnostic[];
@@ -80,6 +83,7 @@ export class ProjectAnalyzer {
       }
       next.set(key, parsed);
       analysis.observations.push(...parsed.observations);
+      analysis.metadata.push(...parsed.metadata);
       if (handler) this.applyMethods(handler, parsed, analysis.diagnostics);
     }
     signal?.throwIfAborted();
@@ -137,7 +141,10 @@ export class ProjectAnalyzer {
           });
         }
       }
-      return { fingerprint, methods, observations, uncertain };
+      const metadata = /(^|\/)(layout|page)\./u.test(path)
+        ? inspectMetadata(source, exported.values)
+        : [];
+      return { fingerprint, methods, observations, uncertain, metadata };
     } catch (error) {
       const code = (error as NodeJS.ErrnoException | undefined)?.code;
       if (isMissing(error) || code === 'EACCES' || code === 'EPERM')
