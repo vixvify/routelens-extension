@@ -1,3 +1,4 @@
+import { projectSources } from '../navigation/link-index.js';
 import { inspectNavigationLinks } from '../parser/navigation-links.js';
 import { RouteMatcher, matchesRouteTemplate } from '../routing/match-url.js';
 import { posix } from 'node:path';
@@ -198,6 +199,7 @@ export async function inspectDependencies(
   function allowed(file: string) {
     const path = normalized(file);
     return (
+      !path.includes('\0') &&
       !path.startsWith('public/') &&
       !path.split('/').some(isIgnoredDirectory) &&
       !excluded.some((dir) => path === dir || path.startsWith(dir + '/')) &&
@@ -230,9 +232,38 @@ export async function inspectDependencies(
     resolutions.set(path, null);
     return null;
   }
-  for (const path of queue) {
+  // Process page entries first, then look for callers without an import path from a page.
+  async function* sources() {
+    yield* queue;
+    if (route.kind === 'handler') {
+      for await (const path of projectSources(
+        root,
+        options.excludedRoots ?? [],
+        signal,
+      )) {
+        if (!queue.has(path)) yield path;
+      }
+    }
+  }
+  const clients = new Map<string, Map<string, string>>();
+  const clientImports = new Map<string, Map<string, string>>();
+  const requests = new Map<string, ReturnType<typeof inspectNavigationLinks>>();
+  async function read(path: string) {
+    const disk = await readProjectFile(root, path, limit, signal).catch(
+      (error: unknown) => {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === 'EACCES' || code === 'EPERM') return null;
+        throw error;
+      },
+    );
+    if (disk === null) return null;
+    const text = options.editedText?.(path) ?? disk;
+    return Buffer.byteLength(text) > limit ? null : text;
+  }
+  let count = 0;
+  for await (const path of sources()) {
     signal?.throwIfAborted();
-    if (modules.size >= 2000) {
+    if (++count > 2000) {
       partial = true;
       break;
     }
@@ -240,43 +271,26 @@ export async function inspectDependencies(
       partial = true;
       continue;
     }
-    const disk = await readProjectFile(root, path, limit, signal);
-    if (disk === null) {
+    const text = await read(path);
+    if (text === null) {
       partial = true;
       continue;
     }
-    const text = options.editedText?.(path) ?? disk;
-    if (Buffer.byteLength(text) > limit) {
-      partial = true;
-      continue;
-    }
+    const potentialClient =
+      /\.\s*(get|post|put|delete|patch|options|head)\b/u.test(text);
     if (/fetch|axios/u.test(text)) {
-      for (const link of inspectNavigationLinks(path, text)) {
-        if (link.kind !== 'Fetch' && link.kind !== 'Axios') continue;
-        const { target } = link;
-        let possible = !!link.uncertain || 'template' in target || !link.method;
-        if (route.kind === 'handler') {
-          if ('template' in target) {
-            if (!matchesRouteTemplate(route, target.template)) continue;
-          } else {
-            const matches = lookup.match(target.path);
-            if (!matches.some((m) => m.route.id === route.id)) continue;
-            possible ||= matches.length !== 1;
-          }
-        }
-        consumers.push({
-          kind: link.kind,
-          method: link.method ?? null,
-          source: link.source,
-          possible,
-          target: 'path' in target ? target.path : target.label,
-          pages: [],
-        });
-      }
+      const exported = new Map<string, string>();
+      requests.set(
+        path,
+        inspectNavigationLinks(path, text, false, { exports: exported }),
+      );
+      if (exported.size) clients.set(path, exported);
     }
+    if (!queue.has(path) && !potentialClient) continue;
     const source = parseSource(path, text);
     const entry: ModuleNode = { ...directive(source), imports: [] };
     modules.set(path, entry);
+    const imports = new Map<string, string>();
     for (const spec of importsOf(source)) {
       const id = spec.text;
       if (/\.(css|scss|sass|svg|png|jpe?g|webp|json)$/iu.test(id)) continue;
@@ -300,10 +314,55 @@ export async function inspectDependencies(
         partial = true;
         continue;
       }
-      queue.add(child);
+      if (queue.has(path)) queue.add(child);
+      if (potentialClient) imports.set(id, child);
       entry.imports.push({ path: child, source: location(source, spec) });
     }
+    if (imports.size) clientImports.set(path, imports);
   }
+  // Revisit only HTTP method calls with a directly imported Axios instance.
+  for (const [path, imports] of clientImports) {
+    const resolved = new Map<string, Map<string, string>>();
+    for (const [id, file] of imports) {
+      const client = clients.get(file);
+      if (client) resolved.set(id, client);
+    }
+    if (!resolved.size) continue;
+    const text = await read(path);
+    if (text === null) {
+      partial = true;
+      continue;
+    }
+    requests.set(
+      path,
+      inspectNavigationLinks(path, text, false, { imports: resolved }),
+    );
+  }
+  for (const links of requests.values()) {
+    for (const link of links) {
+      if (link.kind !== 'Fetch' && link.kind !== 'Axios') continue;
+      const { target } = link;
+      let possible = !!link.uncertain || 'template' in target || !link.method;
+      if (route.kind === 'handler') {
+        if ('template' in target) {
+          if (!matchesRouteTemplate(route, target.template)) continue;
+        } else {
+          const matches = lookup.match(target.path);
+          if (!matches.some((m) => m.route.id === route.id)) continue;
+          possible ||= matches.length !== 1;
+        }
+      }
+      consumers.push({
+        kind: link.kind,
+        method: link.method ?? null,
+        source: link.source,
+        possible,
+        target: 'path' in target ? target.path : target.label,
+        pages: [],
+      });
+    }
+  }
+
   for (const entry of modules.values())
     entry.imports = entry.imports.filter((i) => modules.has(i.path));
   if (route.kind === 'handler') {

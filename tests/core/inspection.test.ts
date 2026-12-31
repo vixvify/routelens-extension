@@ -191,3 +191,44 @@ it('resolves local Axios clients and fetch options without attributing external 
   ]);
   expect(result.consumers.every((c) => c.target === '/api/members')).toBe(true);
 });
+it('finds request sites outside the page graph and attributes imported clients only to reachable pages', async () => {
+  const edits: Record<string, string> = {
+    'components/actions.ts':
+      "import axios from 'axios'; const api=axios.create({baseURL:'/api'}); export default api; export const other=axios.create({baseURL:'https://remote.test'});",
+    'components/data.ts':
+      "import api,{other} from './actions.js'; api.get('members'); other.get('/api/members');function f(api:any){api.get('/api/members')}",
+    'app/api/members/route.ts':
+      "export function GET(){}; fetch('/api/members',{method:'DELETE'})",
+  };
+  const result = await inspect('/api/members', (p) => edits[p]);
+  expect(result.consumers).toHaveLength(2);
+  expect(result.consumers).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        method: 'GET',
+        kind: 'Axios',
+        pages: ['app/team/page.tsx'],
+      }),
+      expect.objectContaining({ method: 'DELETE', kind: 'Fetch', pages: [] }),
+    ]),
+  );
+  expect(
+    (await inspect('/team', (p) => edits[p])).consumers.map((c) => c.method),
+  ).toEqual(['GET']);
+});
+it('can inspect a handler-only project and skips excluded sources', async () => {
+  const { routes } = await new ProjectAnalyzer().analyze(project);
+  const route = routes.find((r) => r.kind === 'handler')!;
+  const options = { route, routes: [route], projectRoot: project.root };
+  expect(
+    (await inspectDependencies(options)).consumers.map((c) => c.method),
+  ).toEqual(['GET', 'PATCH']);
+  expect(
+    (
+      await inspectDependencies({
+        ...options,
+        excludedRoots: [project.root + '/components'],
+      })
+    ).consumers,
+  ).toEqual([]);
+});

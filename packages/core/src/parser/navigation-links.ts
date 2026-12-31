@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { inspectExports } from './exports.js';
 import { httpMethods } from '../types/model.js';
 import { localPath } from '../routing/match-url.js';
 import type { SourceLocation } from '../types/model.js';
@@ -63,8 +64,12 @@ export function inspectNavigationLinks(
   path: string,
   text: string,
   includeLiterals = false,
+  clients?: {
+    exports?: Map<string, string>;
+    imports?: Map<string, Map<string, string>>;
+  },
 ): NavigationLink[] {
-  if (!text.includes('/')) return [];
+  if (!clients && !text.includes('/')) return [];
   const source = parseSource(path, text);
   let checker: ts.TypeChecker | undefined;
   const links: NavigationLink[] = [];
@@ -225,6 +230,12 @@ export function inspectNavigationLinks(
 
   function axiosBase(owner: ts.Expression) {
     if (imported(owner, 'axios') === 'default') return '';
+    if (clients?.imports && ts.isIdentifier(owner)) {
+      const binding = declaration(owner);
+      const id = binding && moduleOf(binding);
+      const name = id && imported(owner, id);
+      if (id && name) return clients.imports.get(id)?.get(name) ?? null;
+    }
     const instance = localValue(owner);
     if (
       !ts.isCallExpression(instance) ||
@@ -235,6 +246,26 @@ export function inspectNavigationLinks(
       return null;
     const base = option(instance.arguments[0], 'baseURL');
     return base === undefined ? '' : base;
+  }
+
+  if (clients?.exports && text.includes('axios')) {
+    for (const { name, declaration } of inspectExports(source).values) {
+      if (
+        !declaration ||
+        !ts.isVariableDeclaration(declaration) ||
+        !isConst(declaration.parent) ||
+        !declaration.initializer
+      )
+        continue;
+      const base = axiosBase(declaration.initializer);
+      if (base !== null) clients.exports.set(name, base);
+    }
+    for (const statement of source.statements) {
+      if (!ts.isExportAssignment(statement) || statement.isExportEquals)
+        continue;
+      const base = axiosBase(statement.expression);
+      if (base !== null) clients.exports.set('default', base);
+    }
   }
 
   // Only evaluate bounded string structure. Unresolved pieces stay symbolic.
