@@ -1,0 +1,247 @@
+import { posix } from 'node:path';
+import ts from 'typescript';
+import {
+  isIgnoredDirectory,
+  readProjectFile,
+  relativePath,
+  resolveProjectFile,
+  sourceAt,
+} from '../filesystem.js';
+import { location, parseSource } from '../parser/syntax.js';
+import type { Route, SourceLocation } from '../types/model.js';
+
+export interface ModuleNode {
+  source: SourceLocation;
+  boundary: 'client' | 'server' | 'inherited' | 'shared' | 'plain';
+  imports: { path: string; source: SourceLocation }[];
+}
+
+export interface Dependencies {
+  modules: ModuleNode[];
+  roots: string[];
+  partial: boolean;
+}
+
+interface Options {
+  route: Route;
+  routes: readonly Route[];
+  projectRoot: string;
+  excludedRoots?: readonly string[];
+  editedText?: (path: string) => string | undefined;
+  signal?: AbortSignal;
+}
+
+const limit = 1024 * 1024;
+const extensions = [
+  '.tsx',
+  '.ts',
+  '.jsx',
+  '.js',
+  '.mjs',
+  '.mts',
+  '.cjs',
+  '.cts',
+];
+
+async function aliases(root: string, signal?: AbortSignal) {
+  const paths = new Map<string, string>();
+  for (const name of ['tsconfig.json', 'jsconfig.json']) {
+    const text = await readProjectFile(root, name, limit, signal);
+    if (!text) continue;
+    const config = ts.parseConfigFileTextToJson(name, text).config
+      ?.compilerOptions;
+    const base = typeof config?.baseUrl === 'string' ? config.baseUrl : '.';
+    for (const [key, targets] of Object.entries(config?.paths ?? {})) {
+      if (
+        key.endsWith('/*') &&
+        Array.isArray(targets) &&
+        targets.length === 1 &&
+        typeof targets[0] === 'string' &&
+        targets[0].endsWith('/*')
+      ) {
+        paths.set(key.slice(0, -1), posix.join(base, targets[0].slice(0, -1)));
+      }
+    }
+    break;
+  }
+  return [...paths].sort(([a], [b]) => b.length - a.length);
+}
+
+function importsOf(source: ts.SourceFile) {
+  const specs: ts.StringLiteralLike[] = [];
+  for (const node of source.statements) {
+    if (ts.isImportDeclaration(node)) {
+      const clause = node.importClause;
+      const named = clause?.namedBindings;
+      if (
+        clause?.isTypeOnly ||
+        (!clause?.name &&
+          named &&
+          ts.isNamedImports(named) &&
+          named.elements.length &&
+          named.elements.every((item) => item.isTypeOnly))
+      )
+        continue;
+    } else if (ts.isExportDeclaration(node)) {
+      const named = node.exportClause;
+      if (
+        node.isTypeOnly ||
+        (named &&
+          ts.isNamedExports(named) &&
+          named.elements.every((item) => item.isTypeOnly))
+      )
+        continue;
+    } else continue;
+    if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier))
+      specs.push(node.moduleSpecifier);
+  }
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments[0] &&
+      ts.isStringLiteralLike(node.arguments[0])
+    )
+      specs.push(node.arguments[0]);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return specs;
+}
+
+function directive(source: ts.SourceFile) {
+  for (const statement of source.statements) {
+    if (
+      !ts.isExpressionStatement(statement) ||
+      !ts.isStringLiteral(statement.expression)
+    )
+      break;
+    const text = statement.expression.text;
+    if (text === 'use client' || text === 'use server')
+      return {
+        boundary:
+          text === 'use client' ? ('client' as const) : ('server' as const),
+        source: location(source, statement),
+      };
+  }
+  return { boundary: 'plain' as const, source: sourceAt(source.fileName) };
+}
+
+// Build only the selected entry's local import graph. No module execution or package resolution.
+export async function inspectDependencies(
+  options: Options,
+): Promise<Dependencies> {
+  const { projectRoot: root, route, signal } = options;
+  signal?.throwIfAborted();
+  const mappings = await aliases(root, signal);
+  const excluded = (options.excludedRoots ?? []).map((p) =>
+    relativePath(root, p),
+  );
+  const modules = new Map<string, ModuleNode>();
+  const roots = [route.source, ...route.layouts].map((file) => file.path);
+  const queue = new Set(roots);
+  const resolutions = new Map<string, string | null>();
+  let partial = false;
+  function allowed(path: string) {
+    return (
+      !path.startsWith('public/') &&
+      !path.split('/').some(isIgnoredDirectory) &&
+      !excluded.some((dir) => path === dir || path.startsWith(dir + '/')) &&
+      !/\.d\.[cm]?ts$/u.test(path)
+    );
+  }
+  async function resolve(path: string) {
+    if (resolutions.has(path)) return resolutions.get(path);
+    if (!allowed(path)) return null;
+    const ext = posix.extname(path);
+    const candidates = extensions.includes(ext)
+      ? [path]
+      : [
+          ...extensions.map((e) => path + e),
+          ...extensions.map((e) => path + '/index' + e),
+        ];
+    for (const candidate of candidates) {
+      signal?.throwIfAborted();
+      if (await resolveProjectFile(root, candidate)) {
+        resolutions.set(path, candidate);
+        return candidate;
+      }
+    }
+    resolutions.set(path, null);
+    return null;
+  }
+  for (const path of queue) {
+    signal?.throwIfAborted();
+    if (modules.size >= 2000) {
+      partial = true;
+      break;
+    }
+    if (!allowed(path) || !extensions.includes(posix.extname(path))) {
+      partial = true;
+      continue;
+    }
+    const disk = await readProjectFile(root, path, limit, signal);
+    if (disk === null) {
+      partial = true;
+      continue;
+    }
+    const text = options.editedText?.(path) ?? disk;
+    if (Buffer.byteLength(text) > limit) {
+      partial = true;
+      continue;
+    }
+    const source = parseSource(path, text);
+    const entry: ModuleNode = { ...directive(source), imports: [] };
+    modules.set(path, entry);
+    for (const spec of importsOf(source)) {
+      const id = spec.text;
+      if (/\.(css|scss|sass|svg|png|jpe?g|webp|json)$/iu.test(id)) continue;
+      const mapping = mappings.find(([prefix]) => id.startsWith(prefix));
+      const local =
+        id.startsWith('./') || id.startsWith('../')
+          ? posix.join(posix.dirname(path), id)
+          : mapping
+            ? posix.join(mapping[1], id.slice(mapping[0].length))
+            : null;
+      if (!local) {
+        if (id.startsWith('@/')) partial = true;
+        continue;
+      }
+      const child = await resolve(local);
+      if (!child) {
+        partial = true;
+        continue;
+      }
+      if (!queue.has(child) && queue.size >= 2000) {
+        partial = true;
+        continue;
+      }
+      queue.add(child);
+      entry.imports.push({ path: child, source: location(source, spec) });
+    }
+  }
+  for (const entry of modules.values())
+    entry.imports = entry.imports.filter((i) => modules.has(i.path));
+  // A module may be reachable both inside and outside a client subtree.
+  const contexts = new Map<string, Set<boolean>>();
+  const pending = roots.map((path) => ({ path, client: false }));
+  while (pending.length) {
+    const { path, client } = pending.pop()!;
+    const entry = modules.get(path);
+    if (!entry) continue;
+    const seen = contexts.get(path) ?? new Set<boolean>();
+    if (seen.has(client)) continue;
+    seen.add(client);
+    contexts.set(path, seen);
+    const next =
+      entry.boundary === 'client' || (entry.boundary !== 'server' && client);
+    for (const child of entry.imports)
+      pending.push({ path: child.path, client: next });
+  }
+  for (const [path, seen] of contexts) {
+    const entry = modules.get(path)!;
+    if (entry.boundary === 'plain' && seen.has(true))
+      entry.boundary = seen.size > 1 ? 'shared' : 'inherited';
+  }
+  return { modules: [...modules.values()], roots, partial };
+}
