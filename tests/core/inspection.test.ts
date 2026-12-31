@@ -135,3 +135,29 @@ it('keeps metadata declarations separate, marks generators and hides unknown val
     /private|EXAMPLE_VALUE|not-exposed|must never run/,
   );
 });
+it('traces JS specifiers to TS sources and follows exact, fallback and baseUrl imports', async () => {
+  const edits = (p: string) =>
+    (
+      ({
+        'app/team/page.tsx':
+          "import '@team'; import '@/lib/actions';import 'components/actions'",
+        'components/TeamList.tsx': "'use client';import './data.js'",
+      }) as Record<string, string>
+    )[p];
+  const result = await inspect('/team', edits);
+  expect(
+    result.modules.find((m) => m.source.path === 'components/data.ts')
+      ?.boundary,
+  ).toBe('inherited');
+  expect(
+    result.modules
+      .find((m) => m.source.path === 'app/team/page.tsx')
+      ?.imports.map((i) => i.path),
+  ).toEqual([
+    'components/TeamList.tsx',
+    'components/actions.ts',
+    'components/actions.ts',
+  ]);
+  expect(result.partial).toBe(false);
+  expect((await inspect('/api/members', edits)).consumers).toHaveLength(2);
+});

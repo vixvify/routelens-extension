@@ -1,1 +1,10 @@
-{ "compilerOptions": { "paths": { "@/*": ["./*"] } } }
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./*"],
+      "@team": ["./missing", "./components/TeamList"],
+      "@/lib/*": ["./missing/*", "./components/*"]
+    }
+  }
+}

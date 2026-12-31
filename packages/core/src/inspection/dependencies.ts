@@ -54,28 +54,55 @@ const extensions = [
   '.cts',
 ];
 
+const substitutes = new Map([
+  ['.js', ['.ts', '.tsx']],
+  ['.jsx', ['.tsx']],
+  ['.mjs', ['.mts']],
+  ['.cjs', ['.cts']],
+]);
+
 async function aliases(root: string, signal?: AbortSignal) {
-  const paths = new Map<string, string>();
+  let baseUrl: string | undefined;
+  const paths: { prefix: string; wildcard: boolean; targets: string[] }[] = [];
   for (const name of ['tsconfig.json', 'jsconfig.json']) {
     const text = await readProjectFile(root, name, limit, signal);
     if (!text) continue;
     const config = ts.parseConfigFileTextToJson(name, text).config
       ?.compilerOptions;
-    const base = typeof config?.baseUrl === 'string' ? config.baseUrl : '.';
+    if (typeof config?.baseUrl === 'string') baseUrl = config.baseUrl;
     for (const [key, targets] of Object.entries(config?.paths ?? {})) {
-      if (
-        key.endsWith('/*') &&
-        Array.isArray(targets) &&
-        targets.length === 1 &&
-        typeof targets[0] === 'string' &&
-        targets[0].endsWith('/*')
-      ) {
-        paths.set(key.slice(0, -1), posix.join(base, targets[0].slice(0, -1)));
-      }
+      const wildcard = key.endsWith('*');
+      const prefix = wildcard ? key.slice(0, -1) : key;
+      if (prefix.includes('*') || !Array.isArray(targets)) continue;
+      paths.push({
+        prefix,
+        wildcard,
+        targets: targets.filter(
+          (t): t is string => typeof t === 'string' && !posix.isAbsolute(t),
+        ),
+      });
     }
     break;
   }
-  return [...paths].sort(([a], [b]) => b.length - a.length);
+  paths.sort(
+    (a, b) =>
+      Number(a.wildcard) - Number(b.wildcard) ||
+      b.prefix.length - a.prefix.length,
+  );
+  return (id: string) => {
+    const mapping = paths.find((p) =>
+      p.wildcard ? id.startsWith(p.prefix) : id === p.prefix,
+    );
+    const candidates =
+      mapping?.targets.map((t) =>
+        posix.join(
+          baseUrl ?? '.',
+          t.replace('*', () => id.slice(mapping.prefix.length)),
+        ),
+      ) ?? [];
+    if (baseUrl !== undefined) candidates.push(posix.join(baseUrl, id));
+    return { candidates, expected: !!mapping || id.startsWith('@/') };
+  };
 }
 
 function importsOf(source: ts.SourceFile) {
@@ -145,8 +172,10 @@ export async function inspectDependencies(
   const { projectRoot: root, route, signal } = options;
   signal?.throwIfAborted();
   const mappings = await aliases(root, signal);
+  const normalized = (path: string) =>
+    process.platform === 'win32' ? path.toLowerCase() : path;
   const excluded = (options.excludedRoots ?? []).map((p) =>
-    relativePath(root, p),
+    normalized(relativePath(root, p)),
   );
   const modules = new Map<string, ModuleNode>();
   const pages =
@@ -166,7 +195,8 @@ export async function inspectDependencies(
   const queue = new Set(roots);
   const resolutions = new Map<string, string | null>();
   let partial = false;
-  function allowed(path: string) {
+  function allowed(file: string) {
+    const path = normalized(file);
     return (
       !path.startsWith('public/') &&
       !path.split('/').some(isIgnoredDirectory) &&
@@ -178,8 +208,14 @@ export async function inspectDependencies(
     if (resolutions.has(path)) return resolutions.get(path);
     if (!allowed(path)) return null;
     const ext = posix.extname(path);
+
     const candidates = extensions.includes(ext)
-      ? [path]
+      ? [
+          ...(substitutes.get(ext) ?? []).map(
+            (e) => path.slice(0, -ext.length) + e,
+          ),
+          path,
+        ]
       : [
           ...extensions.map((e) => path + e),
           ...extensions.map((e) => path + '/index' + e),
@@ -244,20 +280,20 @@ export async function inspectDependencies(
     for (const spec of importsOf(source)) {
       const id = spec.text;
       if (/\.(css|scss|sass|svg|png|jpe?g|webp|json)$/iu.test(id)) continue;
-      const mapping = mappings.find(([prefix]) => id.startsWith(prefix));
-      const local =
+      const { candidates, expected } =
         id.startsWith('./') || id.startsWith('../')
-          ? posix.join(posix.dirname(path), id)
-          : mapping
-            ? posix.join(mapping[1], id.slice(mapping[0].length))
-            : null;
-      if (!local) {
-        if (id.startsWith('@/')) partial = true;
-        continue;
+          ? {
+              candidates: [posix.join(posix.dirname(path), id)],
+              expected: true,
+            }
+          : mappings(id);
+      let child: string | null | undefined;
+      for (const candidate of candidates) {
+        child = await resolve(candidate);
+        if (child) break;
       }
-      const child = await resolve(local);
       if (!child) {
-        partial = true;
+        partial ||= expected;
         continue;
       }
       if (!queue.has(child) && queue.size >= 2000) {
