@@ -37,35 +37,6 @@ const routerMethods = new Map<string, NavigationKind>([
   ['prefetch', 'Prefetch'],
 ]);
 
-function requestMethod(
-  call: ts.CallExpression,
-  kind: NavigationKind,
-): string | null | undefined {
-  const callee = unwrap(call.expression);
-  if (kind === 'Axios' && ts.isPropertyAccessExpression(callee))
-    return callee.name.text.toUpperCase();
-  if (kind !== 'Fetch') return undefined;
-  const options = call.arguments[1];
-  if (!options) return 'GET';
-  const value = unwrap(options);
-  if (!ts.isObjectLiteralExpression(value)) return null;
-  for (const field of [...value.properties].reverse()) {
-    if (ts.isSpreadAssignment(field) || ts.isComputedPropertyName(field.name))
-      return null;
-    if (
-      !(ts.isIdentifier(field.name) || ts.isStringLiteral(field.name)) ||
-      field.name.text !== 'method'
-    )
-      continue;
-    if (!ts.isPropertyAssignment(field)) return null;
-    const method = unwrap(field.initializer);
-    return ts.isStringLiteralLike(method)
-      ? (httpMethods.find((name) => name === method.text.toUpperCase()) ?? null)
-      : null;
-  }
-  return 'GET';
-}
-
 function checkerFor(source: ts.SourceFile): ts.TypeChecker {
   const options: ts.CompilerOptions = {
     noLib: true,
@@ -176,11 +147,6 @@ export function inspectNavigationLinks(
         browserApi(owner, 'location')
       )
         return 'Location';
-      if (
-        /^(get|put|post|delete|patch|options|head)$/u.test(method) &&
-        imported(owner, 'axios') === 'default'
-      )
-        return 'Axios';
     }
     const name = imported(node, 'next/navigation');
     if (name === 'redirect') return 'Redirect';
@@ -227,6 +193,50 @@ export function inspectNavigationLinks(
       : undefined;
   }
 
+  function localValue(expression: ts.Expression) {
+    const value = unwrap(expression);
+    const init = ts.isIdentifier(value) && constant(value);
+    return init ? unwrap(init) : value;
+  }
+
+  // undefined means absent, null means the effective option is unknown.
+  function option(
+    expression: ts.Expression | undefined,
+    key: string,
+  ): string | null | undefined {
+    if (!expression) return undefined;
+    const obj = localValue(expression);
+    if (!ts.isObjectLiteralExpression(obj)) return null;
+    for (const field of [...obj.properties].reverse()) {
+      if (ts.isSpreadAssignment(field) || ts.isComputedPropertyName(field.name))
+        return null;
+      if (
+        !(ts.isIdentifier(field.name) || ts.isStringLiteral(field.name)) ||
+        field.name.text !== key
+      )
+        continue;
+      if (!ts.isPropertyAssignment(field)) return null;
+      const value = localValue(field.initializer);
+      consumed.add(value);
+      return ts.isStringLiteralLike(value) ? value.text : null;
+    }
+    return undefined;
+  }
+
+  function axiosBase(owner: ts.Expression) {
+    if (imported(owner, 'axios') === 'default') return '';
+    const instance = localValue(owner);
+    if (
+      !ts.isCallExpression(instance) ||
+      !ts.isPropertyAccessExpression(instance.expression) ||
+      instance.expression.name.text !== 'create' ||
+      imported(instance.expression.expression, 'axios') !== 'default'
+    )
+      return null;
+    const base = option(instance.arguments[0], 'baseURL');
+    return base === undefined ? '' : base;
+  }
+
   // Only evaluate bounded string structure. Unresolved pieces stay symbolic.
   function fragment(node: ts.Expression, depth: number): string {
     if (depth > 8) return placeholder;
@@ -264,16 +274,18 @@ export function inspectNavigationLinks(
     uncertain = false,
     origin = expression,
     method?: string | null,
+    base = '',
   ): void {
     if (depth > 8) return;
     const value = unwrap(expression);
     if (ts.isIdentifier(value)) {
       const init = constant(value);
-      if (init) return add(kind, init, depth + 1, uncertain, origin, method);
+      if (init)
+        return add(kind, init, depth + 1, uncertain, origin, method, base);
     }
     if (ts.isConditionalExpression(value)) {
-      add(kind, value.whenTrue, depth + 1, true, undefined, method);
-      add(kind, value.whenFalse, depth + 1, true, undefined, method);
+      add(kind, value.whenTrue, depth + 1, true, undefined, method, base);
+      add(kind, value.whenFalse, depth + 1, true, undefined, method, base);
       return;
     }
     if (kind === 'Link' && ts.isObjectLiteralExpression(value)) {
@@ -299,7 +311,16 @@ export function inspectNavigationLinks(
         );
       return;
     }
-    const target = targetFrom(fragment(value, 0));
+    const raw = fragment(value, 0);
+    if (
+      base &&
+      (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu.test(raw) ||
+        raw.startsWith(placeholder))
+    )
+      return;
+    const target = targetFrom(
+      base ? base.replace(/\/+$/u, '') + '/' + raw.replace(/^\/+/, '') : raw,
+    );
     if (target)
       links.push({
         kind,
@@ -342,8 +363,37 @@ export function inspectNavigationLinks(
         node.arguments[
           kind === 'Push state' || kind === 'Replace state' ? 2 : 0
         ];
-      if (kind && argument && !ts.isSpreadElement(argument))
-        add(kind, argument, 0, false, argument, requestMethod(node, kind));
+      if (argument && !ts.isSpreadElement(argument)) {
+        const callee = unwrap(node.expression);
+        if (kind === 'Fetch') {
+          const method = option(node.arguments[1], 'method');
+          add(
+            kind,
+            argument,
+            0,
+            false,
+            argument,
+            method === undefined
+              ? 'GET'
+              : (httpMethods.find((m) => m === method?.toUpperCase()) ?? null),
+          );
+        } else if (kind) add(kind, argument);
+        else if (
+          ts.isPropertyAccessExpression(callee) &&
+          /^(get|put|post|delete|patch|options|head)$/u.test(callee.name.text)
+        ) {
+          const method = callee.name.text.toUpperCase();
+          const client = axiosBase(callee.expression);
+          if (client !== null) {
+            const options =
+              node.arguments[['POST', 'PUT', 'PATCH'].includes(method) ? 2 : 1];
+            const override = option(options, 'baseURL');
+            const base = override === undefined ? client : override;
+            if (base !== null && (!base || /^\/(?!\/)[^?#\\]*$/u.test(base)))
+              add('Axios', argument, 0, false, argument, method, base);
+          }
+        }
+      }
     } else if (
       ts.isPropertyAssignment(node) &&
       (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&

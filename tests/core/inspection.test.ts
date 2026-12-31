@@ -161,3 +161,33 @@ it('traces JS specifiers to TS sources and follows exact, fallback and baseUrl i
   expect(result.partial).toBe(false);
   expect((await inspect('/api/members', edits)).consumers).toHaveLength(2);
 });
+it('resolves local Axios clients and fetch options without attributing external or unknown bases', async () => {
+  const result = await inspect('/api/members', (p) =>
+    p === 'components/data.ts'
+      ? `
+ import http from 'axios';
+ const api = http.create({baseURL:'/api/'});
+ const foreign = http.create({baseURL:'https://example.org'});
+ const dynamic = http.create({baseURL: process.env.HOST});
+ const opts = {method:'post'} as const;
+ api.get('members');
+ api.patch('/members?token=hidden', {});
+ http.create().delete('/api/members');
+ fetch('/api/members',opts);
+ foreign.get('/api/members');
+ dynamic.get('/api/members');
+ api.get('https://example.org/api/members');
+ api.get('members',{baseURL:'//example.org'});
+ http.get('/api/members',{baseURL: origin});
+ function run(api:any) {api.get('/api/members')}
+ `
+      : undefined,
+  );
+  expect(result.consumers.map((c) => c.method)).toEqual([
+    'GET',
+    'PATCH',
+    'DELETE',
+    'POST',
+  ]);
+  expect(result.consumers.every((c) => c.target === '/api/members')).toBe(true);
+});
