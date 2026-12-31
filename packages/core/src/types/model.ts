@@ -81,6 +81,14 @@ export interface Route {
   methodAnalysis?: 'complete' | 'partial';
 }
 
+export function isPrimaryRoute(
+  route: Route,
+): route is Route & { urlPattern: string } {
+  return (
+    route.urlPattern !== null && !route.slots.length && !route.interception
+  );
+}
+
 export interface Diagnostic {
   code: string;
   severity: 'error' | 'warning' | 'info';

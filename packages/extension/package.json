@@ -53,6 +53,21 @@
         "icon": "$(folder-opened)"
       },
       {
+        "command": "routelens.findRoutesForFile",
+        "title": "Find Routes for Current File",
+        "category": "RouteLens"
+      },
+      {
+        "command": "routelens.findRouteByUrl",
+        "title": "Find Route by URL",
+        "category": "RouteLens"
+      },
+      {
+        "command": "routelens.findRouteLinks",
+        "title": "Find Links to This Route",
+        "category": "RouteLens"
+      },
+      {
         "command": "routelens.exportReport",
         "title": "Export Route Report",
         "category": "RouteLens"
@@ -120,11 +135,23 @@
           "group": "routelens"
         }
       ],
+      "editor/context": [
+        {
+          "command": "routelens.findRoutesForFile",
+          "when": "resourceScheme == file",
+          "group": "navigation@20"
+        }
+      ],
       "view/item/context": [
         {
           "command": "routelens.showRoute",
           "when": "view == routelens.routes && viewItem == routelens.route",
           "group": "inline"
+        },
+        {
+          "command": "routelens.findRouteLinks",
+          "when": "view == routelens.routes && viewItem == routelens.route",
+          "group": "routelens"
         }
       ]
     }

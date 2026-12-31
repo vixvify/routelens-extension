@@ -3,6 +3,7 @@ import { Inspector } from './webview/inspector';
 import { AnalysisService } from './services/analysis-service';
 import { RouteTree } from './providers/route-tree';
 import { registerCommands } from './commands/routes';
+import { registerNavigation } from './commands/navigation';
 import { publishProblems } from './providers/problems';
 import { registerRouteCodeLens } from './providers/route-lens';
 
@@ -23,6 +24,7 @@ export function activate(context: vscode.ExtensionContext): void {
     problems,
     registerRouteCodeLens(service),
     registerCommands(service, inspector),
+    registerNavigation(service),
     service.onDidChange((state) => {
       tree.update(state);
       publishProblems(

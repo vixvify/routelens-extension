@@ -8,6 +8,7 @@ import { graphStructure } from '../../packages/ui/src/features/graph/structure.j
 import { apiEntries } from '../../packages/ui/src/features/routes/api-data.js';
 import {
   matchesQuery,
+  pageEntries,
   routeDirectories,
   slicePage,
 } from '../../packages/ui/src/features/routes/route-data.js';
@@ -19,6 +20,19 @@ async function fixture(name: string) {
   if (!project) throw new Error('Missing project fixture');
   return new ProjectAnalyzer().analyze(project);
 }
+
+it('shows only pages, with filters for dynamic and advanced patterns', async () => {
+  const { routes } = await fixture('advanced');
+  const pages = pageEntries(routes, '', '');
+  expect(pages).toHaveLength(
+    routes.filter(({ kind }) => kind === 'page').length,
+  );
+  expect(pageEntries(routes, 'contact', '')).toEqual([]);
+  expect(
+    pageEntries(routes, 'photo', 'Dynamic').map(({ urlPattern }) => urlPattern),
+  ).toEqual(['/photo/[id]']);
+  expect(pageEntries(routes, '', 'Interception')[0]?.urlPattern).toBeNull();
+});
 
 it('shows separate method entries for one endpoint and queries the selected export location', async () => {
   const { routes } = await fixture('src-app');

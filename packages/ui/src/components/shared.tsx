@@ -19,6 +19,23 @@ export function Empty({
   );
 }
 
+export function FilePath({ path }: { path: string }) {
+  return (
+    <>
+      {path.split('/').map((part, index) => (
+        <span key={index}>
+          {index > 0 && (
+            <>
+              /<wbr />
+            </>
+          )}
+          {part}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function SourceLink({
   source,
   onOpen,
@@ -38,7 +55,7 @@ export function SourceLink({
       <code>
         {children ?? (
           <>
-            {source.path}
+            <FilePath path={source.path} />
             {source.line > 1 ? `:${source.line}` : ''}
           </>
         )}

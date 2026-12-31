@@ -22,6 +22,16 @@ Rendering observations include client directives, explicit `generateStaticParams
 
 The inspector supports literal `pageExtensions` arrays in exported ES module or CommonJS objects, including a simple constant that holds the object. Opaque or computed configuration produces a warning and the default JS and TS extensions are used. This analysis is independent of the Next.js build.
 
+## Navigation lookup
+
+URL lookup accepts a root-relative path or HTTP(S) URL. It matches the pathname, gives static segments precedence over dynamic and catch-all segments, and displays any competing primary matches. Page Inspector lists App Router pages, including named slots and unresolved branches visible in Route Explorer.
+
+Find links recognizes next/link, anchors, form actions, local Next.js router calls (push, replace, prefetch), redirects, history updates, location changes, fetch and default Axios method calls. API results cover the endpoint across methods. The parser follows simple local constants, pathname objects, concatenation, conditional branches and whole-segment substitutions with a fixed segment. Dynamic and catch-all templates, conditional targets, ambiguous matches, menu href properties and otherwise unverified pathname literals are marked possible. A literal inside a wrapper or config file can be useful evidence even when there is no resolvable call site.
+
+The search runs on demand over readable JS and TS files up to 1 MiB in the selected project, including unsaved edits to existing files. It caches unchanged files and skips hidden, generated, linked, public, and separately detected project directories. It does not resolve module imports, arbitrary wrappers, relative destinations, locale prefixes or runtime data. Select Rescan to reread the current project. A zero count cannot establish that a route is unused.
+
+Overview traces the pathname of a local path or pasted HTTP(S) URL before rewrites, using the same matcher as the command. The initial example fills dynamic segments with a sample value. Layout impact counts discovered page files beneath each layout, including slot branches. The same page can appear under several nested layouts.
+
 ## Updates and reports
 
 Changes in the selected App Router directory are debounced, and unchanged AST results are cached for subsequent scans. Project metadata changes can trigger rediscovery. The source list, CodeLens, and Problems use the latest available analysis snapshot.

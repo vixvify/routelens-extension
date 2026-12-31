@@ -1,14 +1,19 @@
+import { Icon, Pattern } from '../../components/visuals';
 import { useMemo, useState } from 'react';
+import { isPrimaryRoute } from '@routelens/core/model';
 import type { Analysis, Method, Route } from '@routelens/core/model';
 import {
   DiagnosticEntry,
   Empty,
+  FilePath,
   RouteKind,
   SourceLink,
 } from '../../components/shared';
+import { IncomingLinks } from './incoming-links';
 import type { OpenSource } from '../../components/shared';
 
 type Section =
+  | 'Find links'
   | 'Parameters'
   | 'Layouts'
   | 'Files'
@@ -22,11 +27,15 @@ export function RouteDetails({
   analysis,
   focusMethod,
   onOpen,
+  snapshot,
+  emptyTitle,
 }: {
   route?: Route;
   analysis: Analysis;
   focusMethod?: Method | null;
   onOpen: OpenSource;
+  snapshot: number;
+  emptyTitle?: string;
 }) {
   const [section, setSection] = useState<Section>();
   const related = useMemo(() => {
@@ -60,9 +69,10 @@ export function RouteDetails({
       <aside className="details panel">
         <Empty
           title={
-            focusMethod === undefined
+            emptyTitle ??
+            (focusMethod === undefined
               ? 'Select a route'
-              : 'Select a method or endpoint'
+              : 'Select a method or endpoint')
           }
         />
       </aside>
@@ -78,24 +88,29 @@ export function RouteDetails({
     sections.push('HTTP exports');
   if (observations.length) sections.push('Rendering');
   if (diagnostics.length) sections.push('Diagnostics');
-  const current = section && sections.includes(section) ? section : sections[0];
+  const first = sections[0];
+  if (isPrimaryRoute(route)) sections.unshift('Find links');
+  const current = section && sections.includes(section) ? section : first;
 
   return (
     <aside className="details panel" aria-label="Route details">
       <header className="detail-heading">
         <div className="detail-title">
           {focusMethod ? (
-            <span className="method">{focusMethod.name}</span>
+            <span data-method={focusMethod.name} className="method">
+              {focusMethod.name}
+            </span>
           ) : (
             <RouteKind route={route} />
           )}
           <h2>
-            <code>{route.urlPattern ?? 'Unresolved URL'}</code>
+            <Pattern path={route.urlPattern ?? 'Unresolved URL'} />
           </h2>
         </div>
         {focusMethod ? (
           <SourceLink source={focusMethod.source} onOpen={onOpen}>
-            {`${focusMethod.source.path}:${focusMethod.source.line}`}
+            <FilePath path={focusMethod.source.path} />:
+            {focusMethod.source.line}
           </SourceLink>
         ) : (
           <SourceLink source={route.source} onOpen={onOpen} />
@@ -112,7 +127,7 @@ export function RouteDetails({
           </p>
         )}
       </header>
-      {sections.length > 1 && (
+      {(sections.length > 1 || sections[0] === 'Find links') && (
         <div
           className="detail-nav"
           role="group"
@@ -125,10 +140,19 @@ export function RouteDetails({
               aria-pressed={current === name}
               onClick={() => setSection(name)}
             >
+              {name === 'Find links' && <Icon name="links" size={14} />}
               {name}
             </button>
           ))}
         </div>
+      )}
+      {current === 'Find links' && (
+        <IncomingLinks
+          key={snapshot}
+          snapshot={snapshot}
+          route={route}
+          onOpen={onOpen}
+        />
       )}
       {current === 'Parameters' && (
         <section>

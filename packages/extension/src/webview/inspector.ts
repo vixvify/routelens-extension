@@ -10,6 +10,7 @@ export class Inspector implements vscode.Disposable {
   private selectedProjectId: string | null = null;
   private pendingReveal: string | null = null;
   private ready = false;
+  private linkSearch?: AbortController;
   private readonly listener: vscode.Disposable;
 
   constructor(
@@ -17,6 +18,7 @@ export class Inspector implements vscode.Disposable {
     private readonly service: AnalysisService,
   ) {
     this.listener = service.onDidChange((state) => {
+      this.linkSearch?.abort();
       if (
         this.selectedProjectId !== state.selectedProjectId ||
         (this.routeId && !service.route(this.routeId))
@@ -76,12 +78,19 @@ export class Inspector implements vscode.Disposable {
         case 'openSource':
           void this.service.openSource(message.source, message.snapshot);
           break;
+        case 'findRouteLinks':
+          void this.searchLinks(message.routeId, message.snapshot);
+          break;
       }
     });
     const visibility = panel.onDidChangeViewState(({ webviewPanel }) => {
-      if (!webviewPanel.visible) this.ready = false;
+      if (!webviewPanel.visible) {
+        this.ready = false;
+        this.linkSearch?.abort();
+      }
     });
     panel.onDidDispose(() => {
+      this.linkSearch?.abort();
       receiver.dispose();
       visibility.dispose();
       this.panel = undefined;
@@ -116,6 +125,22 @@ export class Inspector implements vscode.Disposable {
     this.routeId = routeId;
     this.pendingReveal = this.ready ? null : routeId;
     if (this.ready) this.post({ type: 'routeSelected', routeId });
+  }
+
+  private async searchLinks(routeId: string, snapshot: number): Promise<void> {
+    this.linkSearch?.abort();
+    const controller = new AbortController();
+    this.linkSearch = controller;
+    const links = await this.service
+      .findLinks(routeId, snapshot, controller.signal)
+      .catch(() => null);
+    if (!controller.signal.aborted)
+      this.post({
+        type: 'routeLinks',
+        routeId,
+        snapshot,
+        links: links ?? null,
+      });
   }
 
   private post(message: HostMessage): void {

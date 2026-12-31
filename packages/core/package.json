@@ -12,6 +12,10 @@
       "types": "./src/types/model.ts",
       "import": "./src/types/model.ts"
     },
+    "./match-url": {
+      "types": "./src/routing/match-url.ts",
+      "import": "./src/routing/match-url.ts"
+    },
     "./protocol": {
       "types": "./src/types/protocol.ts",
       "import": "./src/types/protocol.ts"

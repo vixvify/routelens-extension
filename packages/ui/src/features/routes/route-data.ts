@@ -31,6 +31,28 @@ export function byUrl(a: Route, b: Route): number {
   );
 }
 
+export function pagePattern(route: Route): string {
+  if (route.interception) return 'Interception';
+  if (route.slots.length) return 'Slot';
+  if (!route.urlPattern) return 'Unresolved';
+  return route.parameters.length ? 'Dynamic' : 'Static';
+}
+
+export function pageEntries(
+  routes: readonly Route[],
+  query: string,
+  pattern: string,
+): Route[] {
+  return routes
+    .filter(
+      (route) =>
+        route.kind === 'page' &&
+        (!pattern || pagePattern(route) === pattern) &&
+        matchesQuery(route, query),
+    )
+    .sort(byUrl);
+}
+
 export function slicePage<T>(items: T[], page: number, size: number) {
   const currentPage = Math.min(
     page,
