@@ -2,7 +2,7 @@
   "name": "routelens",
   "displayName": "RouteLens",
   "description": "Inspect the routes, layouts, and handlers of a local Next.js App Router project.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "routelens-local",
   "license": "Apache-2.0",
   "engines": {

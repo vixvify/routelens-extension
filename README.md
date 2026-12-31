@@ -6,7 +6,7 @@ RouteLens is a local VS Code inspector for Next.js App Router projects. It reads
 
 ## Install and use
 
-RouteLens targets VS Code desktop 1.95 or newer. Build the VSIX from this repository, then run **Extensions: Install from VSIX…** and choose `.artifacts/routelens-0.1.0.vsix`. The package uses a local development publisher identifier.
+RouteLens targets VS Code desktop 1.95 or newer. Build the VSIX from this repository, then run **Extensions: Install from VSIX…** and choose `.artifacts/routelens-0.1.1.vsix`. The package uses a local development publisher identifier.
 
 1. Open a trusted workspace with a Next.js project.
 2. Open the Command Palette with **Ctrl+Shift+P** or **Cmd+Shift+P** and run **RouteLens: Open Inspector**.
@@ -20,7 +20,7 @@ In **Pages**, select a page and open **Components**. Expand a module to jump to 
 
 Open **Metadata** to compare supported declarations from the root layout through the page. Click a line to jump to the declaration. RouteLens marks unresolved expressions and identifies `generateMetadata` without executing it.
 
-In **API**, select a method and open **Consumers** to find pages that import matching fetch or Axios calls. Click the request file or page to open its source. Method and path uncertainty are marked explicitly. **Rescan** updates dependencies after editing ordinary modules.
+In **API**, select a method and open **Consumers** to find matching fetch or Axios calls. Click a request file to open the call site. Where an import chain leads to a page, the page is linked too. Switch methods on the same endpoint to filter the results without rescanning. Method and path uncertainty are marked explicitly. **Rescan** updates dependencies after editing ordinary modules.
 
 Try these views on `/dashboard/users/[id]` and `PATCH /api/users/[id]` in the F5 demo.
 
@@ -69,7 +69,7 @@ For local packaging and installation, run
 
 ```sh
 pnpm package:vsix
-code --install-extension .artifacts/routelens-0.1.0.vsix
+code --install-extension .artifacts/routelens-0.1.1.vsix
 ```
 
 Set `ROUTELENS_VSCODE_EXECUTABLE` to the desktop executable path and run `pnpm test:host` after a build to run the smoke test in an isolated profile. On Windows, use the path to `Code.exe`.
