@@ -1,3 +1,5 @@
+import { MetadataInspector } from './metadata';
+import { DependencyInspector } from './dependencies';
 import { Icon, Pattern } from '../../components/visuals';
 import { useMemo, useState } from 'react';
 import { isPrimaryRoute } from '@routelens/core/model';
@@ -13,6 +15,9 @@ import { IncomingLinks } from './incoming-links';
 import type { OpenSource } from '../../components/shared';
 
 type Section =
+  | 'Components'
+  | 'Metadata'
+  | 'Consumers'
   | 'Find links'
   | 'Parameters'
   | 'Layouts'
@@ -89,6 +94,8 @@ export function RouteDetails({
   if (observations.length) sections.push('Rendering');
   if (diagnostics.length) sections.push('Diagnostics');
   const first = sections[0];
+  if (route.kind === 'page') sections.unshift('Components', 'Metadata');
+  else if (isPrimaryRoute(route)) sections.unshift('Consumers');
   if (isPrimaryRoute(route)) sections.unshift('Find links');
   const current = section && sections.includes(section) ? section : first;
 
@@ -145,6 +152,23 @@ export function RouteDetails({
             </button>
           ))}
         </div>
+      )}
+      {current === 'Metadata' && (
+        <MetadataInspector
+          route={route}
+          fields={analysis.metadata}
+          onOpen={onOpen}
+        />
+      )}
+      {(current === 'Components' || current === 'Consumers') && (
+        <DependencyInspector
+          key={snapshot}
+          route={route}
+          routes={analysis.routes}
+          onOpen={onOpen}
+          method={focusMethod}
+          snapshot={snapshot}
+        />
       )}
       {current === 'Find links' && (
         <IncomingLinks

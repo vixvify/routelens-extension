@@ -1012,3 +1012,120 @@ select {
     outline-offset: -2px;
   }
 }
+.metadata h3,
+.requests h3 {
+  margin-top: 16px;
+}
+.metadata dl > div,
+.module-list li,
+.requests li {
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+}
+.metadata dt,
+.module-list summary,
+.dependency-tools,
+.dependency-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.metadata dt > code {
+  color: var(--signal);
+}
+.metadata dd {
+  margin-top: 3px;
+}
+.dependencies input {
+  width: 100%;
+  margin: 10px 0;
+}
+.dependency-tools {
+  justify-content: flex-start;
+  margin: 10px 0;
+}
+.dependency-tools button[aria-pressed='true'] {
+  background: var(--tint);
+  border-color: var(--signal);
+}
+.module-list summary {
+  cursor: pointer;
+}
+.module-list summary:before {
+  content: '›';
+  color: var(--muted);
+}
+.module-list details[open] summary:before {
+  transform: rotate(90deg);
+}
+.module-list summary code {
+  flex: 1;
+  min-width: 90px;
+}
+.module-list summary span {
+  font-size: 12px;
+}
+.module-list details[open] summary {
+  margin-bottom: 6px;
+}
+.requests li {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.requests {
+  margin-top: 12px;
+}
+.dependency-dialog {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  width: min(94vw, 1200px);
+  max-height: 94vh;
+  padding: 16px;
+  margin: auto;
+  overflow: auto;
+}
+.dependency-dialog::backdrop {
+  background: rgb(0 8 16 / 72%);
+}
+.dependency-dialog p {
+  margin: 6px 0 14px;
+}
+.dependency-dialog .graph-canvas {
+  height: 58vh;
+}
+.dependency-dialog .dependency-node {
+  width: 200px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid currentColor;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--blue);
+}
+.dependency-dialog .dependency-node.selected {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.dependency-node code {
+  display: block;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dependency-node span {
+  font-size: 12px;
+}
+:is(.module-list, .dependency-dialog) .client {
+  color: var(--signal);
+}
+:is(.module-list, .dependency-dialog) .inherited {
+  color: var(--cyan);
+}
+:is(.module-list, .dependency-dialog) :is(.shared, .server) {
+  color: var(--orange);
+}
