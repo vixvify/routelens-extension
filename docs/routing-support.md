@@ -39,3 +39,17 @@ Changes in the selected App Router directory are debounced, and unchanged AST re
 The API Inspector gives each explicit HTTP export its own row. Select a method to view its source location. Route Details displays one applicable section at a time. The graph displays up to 90 route entries per page with their structural ancestors. Dashed edges connect layouts across groups or slots.
 
 The JSON report uses schema version 1 and stores project metadata, route entries, inventory, slot metadata, source observations, and diagnostics. A source location contains a relative path and one-based line and column. The report contains no complete source files or environment values.
+
+## Page imports and API consumers
+
+The Components view walks the selected page and its layouts on demand. Each node represents a source module. Imports, re-exports and string-literal dynamic imports are edges. The graph displays the first 100 filtered modules. Use the module list and filter to inspect larger branches. Components declared together in one file share a node. The scan does not establish JSX usage, package contents, tree shaking or bundle sizes.
+
+Relative JS and TS imports, index files and simple single-target wildcard aliases declared directly in a root tsconfig.json or jsconfig.json are supported. Package resolution, inherited config, computed import paths and CommonJS require calls are outside this graph. Type-only declarations are ignored. Files must be within the selected project and no larger than 1 MiB. Discovery stops at 2,000 modules and flags incomplete local resolution. Use Rescan after component edits.
+
+A client entry declares `use client`. Client imports are reachable below that directive. Shared modules also have a path outside it. A file-level `use server` stops client propagation. These classifications describe the inspected import paths only.
+
+Consumers starts from all page and layout entries in the project. It follows local imports to supported root-relative fetch and default Axios method calls. The selected HTTP method excludes known calls to other methods. Unresolved methods remain possible matches. Literal paths use URL precedence and templates use structural matching. A shared module can appear under several pages even if only one of them calls the relevant function. Custom clients, external URLs, runtime rewrites and actual traffic are outside the analysis.
+
+## Metadata
+
+Metadata groups supported declarations by layout and page in filesystem order. It shows title forms, descriptions, keywords, selected Open Graph and Twitter fields, canonical URLs, robots flags, category and application name. It follows simple file-local constants and exported aliases. URL query strings and fragments are omitted. Inspection is limited to 100 fields per file, eight levels of indirection and 512 characters per string. The view does not merge values into a final document head, execute generators, follow imported values or inspect file-based metadata. Metadata values and on-demand import results stay out of JSON exports.

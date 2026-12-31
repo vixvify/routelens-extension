@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Explore page imports and client boundaries in a filterable graph. Trace API method consumers back to pages and layouts.
+- Inspect static metadata and generator locations with navigation to the source.
+
 - Trace URLs and explore layout impact in Overview. Browse inline references, filter by source or call, and rescan unsaved edits to existing files.
 - Detect more link targets including browser navigation, form actions, request calls, concatenated paths and possible pathname literals.
 

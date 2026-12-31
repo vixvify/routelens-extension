@@ -14,6 +14,16 @@ RouteLens targets VS Code desktop 1.95 or newer. Build the VSIX from this reposi
 4. Use **Explorer** to search all routes, **Pages** to browse pages, **Graph** to trace relationships, and **API** to inspect individual HTTP exports.
 5. Select a route and open **Find links**. Filter references by file, call or path. Click a result to jump to the expression, or choose **Rescan** after editing. Possible matches can include unrelated pathname strings.
 
+### Inspect a page or endpoint
+
+In **Pages**, select a page and open **Components**. Expand a module to jump to its imports or choose **Open graph** to pan, zoom and inspect the local import graph. **Client only** narrows it to client entries, their imports and shared modules. The graph follows source files, so an edge alone cannot tell you whether a component rendered.
+
+Open **Metadata** to compare supported declarations from the root layout through the page. Click a line to jump to the declaration. RouteLens marks unresolved expressions and identifies `generateMetadata` without executing it.
+
+In **API**, select a method and open **Consumers** to find pages that import matching fetch or Axios calls. Click the request file or page to open its source. Method and path uncertainty are marked explicitly. **Rescan** updates dependencies after editing ordinary modules.
+
+Try these views on `/dashboard/users/[id]` and `PATCH /api/users/[id]` in the F5 demo.
+
 The RouteLens Activity Bar view shows App Router folders, groups, pages, handlers, and special files. It offers quick search through **RouteLens: Go to Route**. Saved edits refresh the analysis. Use **RouteLens: Refresh Analysis** to rescan project metadata or **RouteLens: Select Project** to switch projects.
 
 - **RouteLens: Find Routes for Current File** lists routes associated with the active page, layout, handler, or other App Router convention file. It is also available in the editor context menu.
