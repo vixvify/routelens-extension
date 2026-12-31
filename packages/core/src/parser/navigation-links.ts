@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { httpMethods } from '../types/model.js';
 import { localPath } from '../routing/match-url.js';
 import type { SourceLocation } from '../types/model.js';
 import { location, parseSource, unwrap } from './syntax.js';
@@ -27,6 +28,7 @@ export interface NavigationLink {
   target: LinkTarget;
   source: SourceLocation;
   uncertain?: boolean;
+  method?: string | null;
 }
 
 const routerMethods = new Map<string, NavigationKind>([
@@ -34,6 +36,35 @@ const routerMethods = new Map<string, NavigationKind>([
   ['replace', 'Replace'],
   ['prefetch', 'Prefetch'],
 ]);
+
+function requestMethod(
+  call: ts.CallExpression,
+  kind: NavigationKind,
+): string | null | undefined {
+  const callee = unwrap(call.expression);
+  if (kind === 'Axios' && ts.isPropertyAccessExpression(callee))
+    return callee.name.text.toUpperCase();
+  if (kind !== 'Fetch') return undefined;
+  const options = call.arguments[1];
+  if (!options) return 'GET';
+  const value = unwrap(options);
+  if (!ts.isObjectLiteralExpression(value)) return null;
+  for (const field of [...value.properties].reverse()) {
+    if (ts.isSpreadAssignment(field) || ts.isComputedPropertyName(field.name))
+      return null;
+    if (
+      !(ts.isIdentifier(field.name) || ts.isStringLiteral(field.name)) ||
+      field.name.text !== 'method'
+    )
+      continue;
+    if (!ts.isPropertyAssignment(field)) return null;
+    const method = unwrap(field.initializer);
+    return ts.isStringLiteralLike(method)
+      ? (httpMethods.find((name) => name === method.text.toUpperCase()) ?? null)
+      : null;
+  }
+  return 'GET';
+}
 
 function checkerFor(source: ts.SourceFile): ts.TypeChecker {
   const options: ts.CompilerOptions = {
@@ -232,16 +263,17 @@ export function inspectNavigationLinks(
     depth = 0,
     uncertain = false,
     origin = expression,
+    method?: string | null,
   ): void {
     if (depth > 8) return;
     const value = unwrap(expression);
     if (ts.isIdentifier(value)) {
       const init = constant(value);
-      if (init) return add(kind, init, depth + 1, uncertain, origin);
+      if (init) return add(kind, init, depth + 1, uncertain, origin, method);
     }
     if (ts.isConditionalExpression(value)) {
-      add(kind, value.whenTrue, depth + 1, true);
-      add(kind, value.whenFalse, depth + 1, true);
+      add(kind, value.whenTrue, depth + 1, true, undefined, method);
+      add(kind, value.whenFalse, depth + 1, true, undefined, method);
       return;
     }
     if (kind === 'Link' && ts.isObjectLiteralExpression(value)) {
@@ -257,7 +289,14 @@ export function inspectNavigationLinks(
           name.text === 'pathname',
       );
       if (pathname.length === 1 && pathname[0])
-        add(kind, pathname[0].initializer, depth + 1, uncertain, origin);
+        add(
+          kind,
+          pathname[0].initializer,
+          depth + 1,
+          uncertain,
+          origin,
+          method,
+        );
       return;
     }
     const target = targetFrom(fragment(value, 0));
@@ -266,6 +305,7 @@ export function inspectNavigationLinks(
         kind,
         target,
         source: location(source, origin),
+        ...(method !== undefined ? { method } : {}),
         ...(uncertain ? { uncertain: true } : {}),
       });
   }
@@ -303,7 +343,7 @@ export function inspectNavigationLinks(
           kind === 'Push state' || kind === 'Replace state' ? 2 : 0
         ];
       if (kind && argument && !ts.isSpreadElement(argument))
-        add(kind, argument);
+        add(kind, argument, 0, false, argument, requestMethod(node, kind));
     } else if (
       ts.isPropertyAssignment(node) &&
       (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&

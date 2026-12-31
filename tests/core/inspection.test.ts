@@ -65,3 +65,44 @@ it('keeps cycles finite, drops type-only imports, stops at server directives and
   ).toBe('server');
   expect(result.modules).toHaveLength(5);
 });
+it('maps handler consumers through shared imports and keeps uncertain requests separate', async () => {
+  const result = await inspect('/api/members');
+  expect(
+    result.consumers.map((c) => [c.kind, c.method, c.pages, c.source.path]),
+  ).toEqual([
+    ['Fetch', 'GET', ['app/team/page.tsx'], 'components/data.ts'],
+    ['Axios', 'PATCH', ['app/team/page.tsx'], 'components/data.ts'],
+  ]);
+  expect(JSON.stringify(result)).not.toContain('?team=1');
+  const changed = await inspect('/api/members', (p) =>
+    p === 'components/data.ts'
+      ? "fetch('/api/members', {method:'post'});fetch('/api/members', opts);fetch('/api/members', {...options});fetch('https://elsewhere.example/api/members');"
+      : undefined,
+  );
+  expect(changed.consumers.map((c) => c.method)).toEqual(['POST', null, null]);
+});
+it('includes requests from layouts for both pages and respects exclusion and cancellation', async () => {
+  const result = await inspect('/api/members', (p) =>
+    p === 'app/layout.tsx' ? "fetch('/api/members');" : undefined,
+  );
+  expect(
+    result.consumers
+      .find((c) => c.source.path === 'app/layout.tsx')
+      ?.pages.sort(),
+  ).toEqual(['app/page.tsx', 'app/team/page.tsx']);
+  const { routes } = await new ProjectAnalyzer().analyze(project);
+  const options = {
+    projectRoot: project.root,
+    route: routes.find((r) => r.urlPattern === '/team')!,
+    routes,
+    excludedRoots: [
+      fileURLToPath(
+        new URL('../fixtures/inspection/components', import.meta.url),
+      ),
+    ],
+  };
+  expect((await inspectDependencies(options)).modules).toHaveLength(2);
+  await expect(
+    inspectDependencies({ ...options, signal: AbortSignal.abort() }),
+  ).rejects.toThrow();
+});

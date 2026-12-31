@@ -1,3 +1,5 @@
+import { inspectNavigationLinks } from '../parser/navigation-links.js';
+import { RouteMatcher, matchesRouteTemplate } from '../routing/match-url.js';
 import { posix } from 'node:path';
 import ts from 'typescript';
 import {
@@ -16,7 +18,16 @@ export interface ModuleNode {
   imports: { path: string; source: SourceLocation }[];
 }
 
+export interface Consumer {
+  kind: 'Fetch' | 'Axios';
+  source: SourceLocation;
+  method: string | null;
+  target: string;
+  possible: boolean;
+  pages: string[];
+}
 export interface Dependencies {
+  consumers: Consumer[];
   modules: ModuleNode[];
   roots: string[];
   partial: boolean;
@@ -138,7 +149,20 @@ export async function inspectDependencies(
     relativePath(root, p),
   );
   const modules = new Map<string, ModuleNode>();
-  const roots = [route.source, ...route.layouts].map((file) => file.path);
+  const pages =
+    route.kind === 'handler'
+      ? options.routes.filter((r) => r.kind === 'page')
+      : [route];
+  const owners = new Map<string, string[]>();
+  for (const page of pages)
+    for (const file of [page.source, ...page.layouts]) {
+      const ids = owners.get(file.path) ?? [];
+      ids.push(page.id);
+      owners.set(file.path, ids);
+    }
+  const roots = [...owners.keys()];
+  const lookup = new RouteMatcher(options.routes);
+  const consumers: Consumer[] = [];
   const queue = new Set(roots);
   const resolutions = new Map<string, string | null>();
   let partial = false;
@@ -190,6 +214,30 @@ export async function inspectDependencies(
       partial = true;
       continue;
     }
+    if (/fetch|axios/u.test(text)) {
+      for (const link of inspectNavigationLinks(path, text)) {
+        if (link.kind !== 'Fetch' && link.kind !== 'Axios') continue;
+        const { target } = link;
+        let possible = !!link.uncertain || 'template' in target || !link.method;
+        if (route.kind === 'handler') {
+          if ('template' in target) {
+            if (!matchesRouteTemplate(route, target.template)) continue;
+          } else {
+            const matches = lookup.match(target.path);
+            if (!matches.some((m) => m.route.id === route.id)) continue;
+            possible ||= matches.length !== 1;
+          }
+        }
+        consumers.push({
+          kind: link.kind,
+          method: link.method ?? null,
+          source: link.source,
+          possible,
+          target: 'path' in target ? target.path : target.label,
+          pages: [],
+        });
+      }
+    }
     const source = parseSource(path, text);
     const entry: ModuleNode = { ...directive(source), imports: [] };
     modules.set(path, entry);
@@ -222,6 +270,32 @@ export async function inspectDependencies(
   }
   for (const entry of modules.values())
     entry.imports = entry.imports.filter((i) => modules.has(i.path));
+  if (route.kind === 'handler') {
+    const parents = new Map<string, string[]>();
+    for (const [file, node] of modules)
+      for (const edge of node.imports) {
+        const paths = parents.get(edge.path) ?? [];
+        paths.push(file);
+        parents.set(edge.path, paths);
+      }
+    const cache = new Map<string, string[]>();
+    for (const request of consumers) {
+      const path = request.source.path;
+      let callers = cache.get(path);
+      if (!callers) {
+        const pending = new Set([path]);
+        const ids = new Set<string>();
+        for (const file of pending) {
+          for (const id of owners.get(file) ?? []) ids.add(id);
+          for (const parent of parents.get(file) ?? []) pending.add(parent);
+        }
+        callers = [...ids];
+        cache.set(path, callers);
+      }
+      request.pages = callers;
+    }
+    return { modules: [], roots: [], consumers, partial };
+  }
   // A module may be reachable both inside and outside a client subtree.
   const contexts = new Map<string, Set<boolean>>();
   const pending = roots.map((path) => ({ path, client: false }));
@@ -243,5 +317,5 @@ export async function inspectDependencies(
     if (entry.boundary === 'plain' && seen.has(true))
       entry.boundary = seen.size > 1 ? 'shared' : 'inherited';
   }
-  return { modules: [...modules.values()], roots, partial };
+  return { modules: [...modules.values()], roots, partial, consumers };
 }
