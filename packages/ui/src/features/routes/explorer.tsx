@@ -1,3 +1,4 @@
+import { Pattern } from '../../components/visuals';
 import { useDeferredValue, useMemo, useState } from 'react';
 import type { Analysis, Route } from '@routelens/core/model';
 import {
@@ -15,9 +16,16 @@ interface Props {
   selected?: Route;
   onSelect: SelectRoute;
   onOpen: OpenSource;
+  snapshot: number;
 }
 
-export function Explorer({ analysis, selected, onSelect, onOpen }: Props) {
+export function Explorer({
+  analysis,
+  selected,
+  onSelect,
+  onOpen,
+  snapshot,
+}: Props) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('url');
@@ -49,12 +57,11 @@ export function Explorer({ analysis, selected, onSelect, onOpen }: Props) {
     [analysis.routes, deferredQuery, filter, sort],
   );
   const { visible, currentPage } = slicePage(filtered, page, 80);
+  const active =
+    filtered.find((route) => route.id === selected?.id) ?? visible[0];
 
   return (
     <div>
-      <header className="section-heading">
-        <h2>Route Explorer</h2>
-      </header>
       <div className="toolbar">
         <input
           type="search"
@@ -124,7 +131,7 @@ export function Explorer({ analysis, selected, onSelect, onOpen }: Props) {
                 <RouteRow
                   key={route.id}
                   route={route}
-                  selected={selected?.id === route.id}
+                  selected={active?.id === route.id}
                   onSelect={onSelect}
                   onOpen={onOpen}
                 />
@@ -134,7 +141,7 @@ export function Explorer({ analysis, selected, onSelect, onOpen }: Props) {
             <div className="tree">
               <TreeBranch
                 branch={routeDirectories(analysis.project.appDir, visible)}
-                {...{ selected, onSelect, onOpen }}
+                {...{ selected: active, onSelect, onOpen }}
               />
             </div>
           )}
@@ -146,10 +153,11 @@ export function Explorer({ analysis, selected, onSelect, onOpen }: Props) {
           />
         </section>
         <RouteDetails
-          key={selected?.id}
-          route={selected}
+          key={active?.id}
+          route={active}
           analysis={analysis}
           onOpen={onOpen}
+          snapshot={snapshot}
         />
       </div>
     </div>
@@ -176,9 +184,9 @@ function RouteRow({
         onClick={() => onSelect(route)}
       >
         <RouteKind route={route} />
-        <code>
-          {route.urlPattern ?? route.segments.at(-1) ?? 'Unresolved URL'}
-        </code>
+        <Pattern
+          path={route.urlPattern ?? route.segments.at(-1) ?? 'Unresolved URL'}
+        />
       </button>
       <SourceLink source={route.source} onOpen={onOpen} />
     </li>

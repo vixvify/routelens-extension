@@ -1,3 +1,4 @@
+import { Icon, RouteArtwork } from './components/visuals';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@xyflow/react/dist/style.css';
@@ -9,14 +10,16 @@ import { RouteGraph } from './features/graph/route-graph';
 import { Overview } from './features/overview';
 import { ApiInspector } from './features/routes/api-inspector';
 import { Explorer } from './features/routes/explorer';
+import { PageInspector } from './features/routes/page-inspector';
 import { readView, saveView, send } from './vscode';
 import './styles.css';
 
 const views = {
   overview: 'Overview',
-  routes: 'Route Explorer',
-  graph: 'Route Graph',
-  api: 'API Inspector',
+  routes: 'Explorer',
+  pages: 'Pages',
+  graph: 'Graph',
+  api: 'API',
   diagnostics: 'Diagnostics',
 } as const;
 type View = keyof typeof views;
@@ -104,12 +107,17 @@ function InspectorApp() {
     };
     const onOpen = (source: SourceLocation) =>
       send({ type: 'openSource', source, snapshot });
-    const props = { analysis, selected, onSelect, onOpen };
+    const props = { analysis, selected, onSelect, onOpen, snapshot };
     return (
       <div key={state.selectedProjectId ?? analysis.project.name}>
         {view === 'overview' && (
           <Overview
             analysis={analysis}
+            onOpen={onOpen}
+            onSelect={(route) => {
+              onSelect(route);
+              go('routes');
+            }}
             onDiagnostics={() => go('diagnostics')}
           />
         )}
@@ -124,6 +132,7 @@ function InspectorApp() {
           />
         )}
         {view === 'api' && <ApiInspector {...props} />}
+        {view === 'pages' && <PageInspector {...props} />}
         {view === 'diagnostics' && (
           <Diagnostics
             analysis={analysis}
@@ -143,47 +152,62 @@ function InspectorApp() {
       <header className="shell-header">
         <div className="shell-inner">
           <div className="shell-top">
+            <RouteArtwork />
             <div className="brand">
-              <span className="route-mark" aria-hidden="true">
-                <i />
-              </span>
+              <Icon name="routes" size={32} />
               <h1>RouteLens</h1>
             </div>
             <div className="project-controls">
               {state.projects.length > 0 && (
-                <select
-                  aria-label="Next.js project"
-                  value={state.selectedProjectId ?? ''}
-                  onChange={(event) => {
-                    send({
-                      type: 'selectProject',
-                      projectId: event.target.value,
-                    });
-                  }}
-                >
-                  <option value="" disabled>
-                    Select a project
-                  </option>
-                  {state.projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                      {state.projects.length > 1
-                        ? ` (${project.location})`
-                        : ''}
+                <div className="project-select">
+                  <Icon name="folder" />
+                  <select
+                    aria-label="Next.js project"
+                    value={state.selectedProjectId ?? ''}
+                    onChange={(event) => {
+                      send({
+                        type: 'selectProject',
+                        projectId: event.target.value,
+                      });
+                    }}
+                  >
+                    <option value="" disabled>
+                      Select a project
                     </option>
-                  ))}
-                </select>
+                    {state.projects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                        {state.projects.length > 1
+                          ? ` (${project.location})`
+                          : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
               <button
                 type="button"
-                className="primary"
+                aria-label="Refresh analysis"
+                title="Refresh analysis"
+                className="refresh"
                 disabled={refreshing || state.status === 'loading'}
                 onClick={() => {
                   setRefreshing(true);
                   send({ type: 'refresh' });
                 }}
               >
-                {refreshing ? 'Refreshing…' : 'Refresh'}
+                <svg
+                  className={refreshing ? 'animate-spin' : ''}
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M20 10a8 8 0 1 0 -1 6M20 4v6h-6" />
+                </svg>
               </button>
             </div>
           </div>
@@ -195,6 +219,7 @@ function InspectorApp() {
                 aria-current={key === view ? 'page' : undefined}
                 onClick={() => go(key)}
               >
+                <Icon name={key} />
                 {views[key]}
               </button>
             ))}

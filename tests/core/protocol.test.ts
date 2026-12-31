@@ -8,6 +8,17 @@ it('validates intent, identity, snapshot and source location fields', () => {
   ).toEqual({ type: 'openSource', source, snapshot: 2 });
   expect(
     parseClientMessage({
+      type: 'findRouteLinks',
+      routeId: source.path,
+      snapshot: 2,
+      path: '../outside',
+    }),
+  ).toEqual({ type: 'findRouteLinks', routeId: source.path, snapshot: 2 });
+  expect(
+    parseClientMessage({ type: 'findRouteLinks', routeId: source.path }),
+  ).toBeNull();
+  expect(
+    parseClientMessage({
       type: 'selectRoute',
       routeId: source.path,
       snapshot: 0,

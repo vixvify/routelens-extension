@@ -1,3 +1,4 @@
+import type { RouteLink } from '../navigation/link-index.js';
 import type { Analysis, AppDirectory, SourceLocation } from './model.js';
 
 export interface ProjectChoice {
@@ -20,7 +21,15 @@ export type InspectorState = StateBase &
     | { status: 'ready'; snapshot: number; analysis: Analysis }
   );
 
+export interface LinkResult {
+  type: 'routeLinks';
+  routeId: string;
+  snapshot: number;
+  links: RouteLink[] | null;
+}
+
 export type HostMessage =
+  | LinkResult
   | {
       type: 'initialAnalysis' | 'analysisUpdated';
       state: InspectorState;
@@ -35,7 +44,11 @@ export type HostMessage =
 export type ClientMessage =
   | { type: 'ready' | 'refresh' }
   | { type: 'selectProject'; projectId: string }
-  | { type: 'selectRoute'; routeId: string; snapshot: number }
+  | {
+      type: 'selectRoute' | 'findRouteLinks';
+      routeId: string;
+      snapshot: number;
+    }
   | { type: 'openSource'; source: SourceLocation; snapshot: number };
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -61,6 +74,7 @@ export function parseClientMessage(value: unknown): ClientMessage | null {
         ? { type: value.type, projectId: value.projectId }
         : null;
     case 'selectRoute':
+    case 'findRouteLinks':
       return identifier(value.routeId) && positiveInteger(value.snapshot)
         ? { type: value.type, routeId: value.routeId, snapshot: value.snapshot }
         : null;

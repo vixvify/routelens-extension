@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Trace URLs and explore layout impact in Overview. Browse inline references, filter by source or call, and rescan unsaved edits to existing files.
+- Detect more link targets including browser navigation, form actions, request calls, concatenated paths and possible pathname literals.
+
+- Add Page Inspector with page-only search, pattern filters, and route details.
+- Find associated routes from the current file or resolve an entered URL to its App Router source.
+- Find local links, router calls, prefetches, and redirects to a route, with possible template matches labeled separately.
+
 ## 0.1.0
 
 - Discover Next.js App Router projects and inspect route patterns, layout chains, special files, and explicit HTTP method exports.

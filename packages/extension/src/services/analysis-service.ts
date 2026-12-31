@@ -7,10 +7,13 @@ import {
   isAnalysisFile,
   isIgnoredDirectory,
   isInside,
+  isPrimaryRoute,
   relativePath,
   ProjectAnalyzer,
   resolveProjectFile,
+  RouteLinkIndex,
 } from '@routelens/core';
+import type { RouteLink } from '@routelens/core';
 import type {
   Analysis,
   Project,
@@ -44,6 +47,7 @@ function collectSources(analysis: Analysis): Set<string> {
 
 export class AnalysisService implements vscode.Disposable {
   private readonly analyzer = new ProjectAnalyzer();
+  private readonly linkIndex = new RouteLinkIndex();
   private readonly emitter = new vscode.EventEmitter<InspectorState>();
   private readonly subscriptions: vscode.Disposable[] = [];
   private byId = new Map<string, Project>();
@@ -154,14 +158,68 @@ export class AnalysisService implements vscode.Disposable {
     return this.routes.get(id);
   }
 
-  async openSource(source: SourceLocation, snapshot: number): Promise<boolean> {
+  async findLinks(
+    routeId: string,
+    snapshot: number,
+    signal: AbortSignal,
+  ): Promise<RouteLink[] | undefined> {
+    const project = this.selectedProject;
+    const route = this.route(routeId, snapshot);
+    const { state } = this;
+    if (
+      !vscode.workspace.isTrusted ||
+      !project ||
+      !route ||
+      !isPrimaryRoute(route) ||
+      state.status !== 'ready'
+    )
+      return undefined;
+    if (relativePath(project.root, await realpath(project.root)) !== '')
+      return undefined;
+    const edited = new Map(
+      vscode.workspace.textDocuments
+        .filter(
+          (doc) =>
+            doc.isDirty &&
+            doc.uri.scheme === 'file' &&
+            isInside(project.root, doc.uri.fsPath),
+        )
+        .map((doc) => [relativePath(project.root, doc.uri.fsPath), doc]),
+    );
+    const links = await this.linkIndex.find({
+      editedText: (path) => edited.get(path)?.getText(),
+      projectRoot: project.root,
+      excludedRoots: [...this.byId.values()]
+        .filter(
+          (candidate) =>
+            candidate !== project && isInside(project.root, candidate.root),
+        )
+        .map(({ root }) => root),
+      route,
+      routes: state.analysis.routes,
+      signal,
+    });
+    if (signal.aborted || !this.route(routeId, snapshot)) return undefined;
+    for (const { source } of links) this.sources.add(sourceKey(source));
+    return links;
+  }
+
+  openSource(source: SourceLocation, snapshot: number): Promise<boolean> {
+    return this.sources.has(sourceKey(source))
+      ? this.openProjectSource(source, snapshot)
+      : Promise.resolve(false);
+  }
+
+  private async openProjectSource(
+    source: SourceLocation,
+    snapshot: number,
+  ): Promise<boolean> {
     const project = this.selectedProject;
     if (
       !vscode.workspace.isTrusted ||
       !project ||
       this.state.status !== 'ready' ||
-      snapshot !== this.state.snapshot ||
-      !this.sources.has(sourceKey(source))
+      snapshot !== this.state.snapshot
     )
       return false;
     try {

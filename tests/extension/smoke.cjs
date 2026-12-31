@@ -38,6 +38,31 @@ exports.run = async function run() {
     path.join(workspace, route),
   );
 
+  // Accept the first actual Quick Pick result in the isolated development host.
+  const pending = vscode.commands.executeCommand('routelens.findRouteLinks');
+  let finished = false;
+  void pending.then(() => {
+    finished = true;
+  });
+  await eventually(async () => {
+    if (!finished)
+      await vscode.commands.executeCommand(
+        'workbench.action.acceptSelectedQuickOpenItem',
+      );
+    return finished;
+  }, 'incoming link picker opened');
+  assert.equal(await pending, true);
+  assert.equal(
+    vscode.window.activeTextEditor?.document.uri.fsPath,
+    path.join(workspace, 'components/navigation.tsx'),
+  );
+  assert.match(
+    vscode.window.activeTextEditor.document.lineAt(
+      vscode.window.activeTextEditor.selection.active.line,
+    ).text,
+    /pathname: '\/about'/,
+  );
+
   const added = 'app/live-route/page.ts';
   const renamed = 'app/renamed-route/page.ts';
   const hasRoute = (id) =>
@@ -70,6 +95,22 @@ exports.run = async function run() {
   );
   assert.ok(
     (await vscode.commands.getCommands()).includes('routelens.exportReport'),
+  );
+  const commands = await vscode.commands.getCommands();
+  for (const command of [
+    'routelens.findRoutesForFile',
+    'routelens.findRouteByUrl',
+    'routelens.findRouteLinks',
+  ]) {
+    assert.ok(commands.includes(command), `${command} must be registered`);
+  }
+  assert.equal(
+    await vscode.commands.executeCommand('routelens.findRouteLinks', {
+      routeId: route,
+      snapshot: 0,
+    }),
+    false,
+    'stale link search requests do not open a picker',
   );
 
   const apiPath = path.join(workspace, 'app', 'active-api', 'route.ts');

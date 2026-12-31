@@ -1,3 +1,4 @@
+import { Pattern } from '../../components/visuals';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { httpMethods } from '@routelens/core/model';
 import type { Analysis } from '@routelens/core/model';
@@ -11,10 +12,12 @@ export function ApiInspector({
   analysis,
   onSelect,
   onOpen,
+  snapshot,
 }: {
   analysis: Analysis;
   onSelect: SelectRoute;
   onOpen: OpenSource;
+  snapshot: number;
 }) {
   const [query, setQuery] = useState('');
   const [method, setMethod] = useState('');
@@ -27,13 +30,10 @@ export function ApiInspector({
     [analysis.routes, deferredQuery, method, pattern],
   );
   const { visible, currentPage } = slicePage(entries, page, 80);
-  const active = entries.find(({ key }) => key === selection);
+  const active = visible.find(({ key }) => key === selection) ?? visible[0];
 
   return (
     <div>
-      <header className="section-heading">
-        <h2>API Inspector</h2>
-      </header>
       <div className="toolbar">
         <input
           type="search"
@@ -80,8 +80,8 @@ export function ApiInspector({
         >
           {visible.length ? (
             <>
-              <div className="endpoint-columns" aria-hidden="true">
-                <span>Explicit method</span>
+              <div className="catalog-columns" aria-hidden="true">
+                <span>Method</span>
                 <span>Endpoint</span>
               </div>
               <ul className="result-list">
@@ -92,17 +92,20 @@ export function ApiInspector({
                   >
                     <button
                       type="button"
-                      className="endpoint-entry"
+                      className="catalog-entry"
                       aria-pressed={key === active?.key}
                       onClick={() => {
                         setSelection(key);
                         onSelect(route);
                       }}
                     >
-                      <span className={entryMethod ? 'method' : 'muted'}>
+                      <span
+                        data-method={entryMethod?.name}
+                        className={entryMethod ? 'method' : 'muted'}
+                      >
                         {entryMethod?.name ?? 'Unresolved'}
                       </span>
-                      <code>{route.urlPattern ?? route.directory}</code>
+                      <Pattern path={route.urlPattern ?? route.directory} />
                     </button>
                   </li>
                 ))}
@@ -134,6 +137,7 @@ export function ApiInspector({
           focusMethod={active?.method ?? null}
           analysis={analysis}
           onOpen={onOpen}
+          snapshot={snapshot}
         />
       </div>
     </div>

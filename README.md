@@ -10,10 +10,15 @@ RouteLens targets VS Code desktop 1.95 or newer. Build the VSIX from this reposi
 
 1. Open a trusted workspace with a Next.js project.
 2. Open the Command Palette with **Ctrl+Shift+P** or **Cmd+Shift+P** and run **RouteLens: Open Inspector**.
-3. Select a project if several are present. Use **Route Explorer** to search by URL or source, **Route Graph** to trace layout and group relationships, and **API Inspector** to select an HTTP method and open its export.
-4. Open the relevant section in Route Details to inspect layouts, files, parameters, or evidence. Click a source path to open the file at the reported location.
+3. In **Overview**, paste a path or URL into **Trace URL** to see parameters, layouts and source. Expand a row in **Layout impact** to browse pages under that layout.
+4. Use **Explorer** to search all routes, **Pages** to browse pages, **Graph** to trace relationships, and **API** to inspect individual HTTP exports.
+5. Select a route and open **Find links**. Filter references by file, call or path. Click a result to jump to the expression, or choose **Rescan** after editing. Possible matches can include unrelated pathname strings.
 
 The RouteLens Activity Bar view shows App Router folders, groups, pages, handlers, and special files. It offers quick search through **RouteLens: Go to Route**. Saved edits refresh the analysis. Use **RouteLens: Refresh Analysis** to rescan project metadata or **RouteLens: Select Project** to switch projects.
+
+- **RouteLens: Find Routes for Current File** lists routes associated with the active page, layout, handler, or other App Router convention file. It is also available in the editor context menu.
+- **RouteLens: Find Route by URL** resolves a concrete URL such as `/dashboard/users/42` and displays matched parameters before opening the source.
+- **RouteLens: Find Links to This Route** finds local source references and opens them at the matching expression. Start from the Command Palette, the route tree, or the route details panel.
 
 Use **RouteLens: Export Route Report** to save a versioned JSON snapshot containing routes, explicit methods, layout relationships, diagnostics, and observations. Source paths are relative to the selected project. RouteLens shows findings in **Problems** and adds CodeLens annotations once the inspector or tree activates analysis. Set `routelens.codeLens.enabled` to `false` to hide the annotations.
 
@@ -32,7 +37,7 @@ Use **RouteLens: Export Route Report** to save a versioned JSON snapshot contain
 ## Known limitations
 
 - Named slots are shown as structural branches. Slot fallbacks are listed where discovered. Interception markers are identified and their target URLs remain unresolved.
-- Runtime layout composition, rewrites, redirects, base paths, build output, and runtime rendering modes are outside the static route model. Page extensions are recognized from a literal array in an exported config object or simple local constant. Opaque configuration falls back to the default extensions with a warning.
+- Runtime layout composition, routing configuration such as rewrites, redirects and base paths, build output, and runtime rendering modes are outside the static route model. Page extensions are recognized from a literal array in an exported config object or simple local constant. Opaque configuration falls back to the default extensions with a warning.
 - Re-exports across module boundaries, wildcard exports, and imported handlers may be partial. Next.js may supply methods automatically. Rendering observations show file-level evidence.
 - Analysis covers local App Router projects. Pages Router and Middleware or Proxy matcher inspection are deferred. VS Code Workspace Trust controls activation. Linked directories and files are skipped.
 - HTTP and rendering syntax inspection covers JS and TS source files up to 1 MiB. Non-JS/TS conventions configured by a literal extension can be detected structurally.

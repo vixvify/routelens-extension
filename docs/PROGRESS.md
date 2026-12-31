@@ -29,3 +29,15 @@ Built and installed the VSIX in an isolated VS Code profile. Checked multi-root 
 A local scan of 500 synthetic routes took about 1.34 s cold and 0.72 s on repeat. The production dependency audit found no known vulnerabilities at the high threshold. The GitHub Actions workflow is configured for Linux and Windows and publishes the Linux build as a workflow artifact.
 
 Named slots are structural. Interception targets, runtime rendering modes, cross-module export resolution, and Middleware or Proxy inspection remain deferred. See `routing-support.md` for analysis boundaries.
+
+## Route navigation and Page Inspector
+
+- Verified shared URL matching for static precedence, dynamic parameters, catch-alls and tied primary matches. File lookup uses the selected route snapshot's structural relationships.
+- Verified navigation indexing with fixtures for router aliases, `replace`, redirects, templates, source locations, saved edits and excluded project roots. The Development Host smoke test checked command registration and rejection of stale link requests.
+- Verified Page Inspector filtering and opened the page-only tab from an installed VSIX in an isolated VS Code profile. `pnpm check` passed 28 tests plus formatting, lint, type checks and builds. The VSIX was built and installed locally.
+
+## Inline references and route tracing
+
+- Overview now traces a concrete URL and expands layouts into their descendant pages. The inspector uses cyan, mint and orange accents in its dark theme.
+- Find links includes browser navigation, requests, forms and unsaved edits to existing project files. Unverified path literals, branches and templates are possible matches. Arbitrary runtime destinations and cross-module evaluation remain unsupported.
+- `pnpm check` passed 30 tests plus formatting, lint, type checks and builds. Tested the bundled UI with local fixture data at 390, 760 and 1120 px. In an isolated VS Code Development Host, the Pages view listed nine references to the dynamic user route. Filtering for Replace and opening the first hit selected `components/navigation.tsx` at line 22, column 45. The native picker also opened the expected about link. Built the local VSIX.
