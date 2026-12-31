@@ -41,7 +41,13 @@ export function DependencyInspector({
     return () => window.removeEventListener('message', receive);
   }, [id, snapshot, revision]);
   if (data === undefined)
-    return <section role="status">Following local imports…</section>;
+    return (
+      <section role="status">
+        {route.kind === 'page'
+          ? 'Following local imports…'
+          : 'Searching project files for requests…'}
+      </section>
+    );
   const rescan = (
     <button
       className="text-button"
@@ -68,12 +74,16 @@ export function DependencyInspector({
   return (
     <section className="dependencies">
       <div className="reference-bar">
-        <strong>{page ? 'Component dependencies' : 'API consumers'}</strong>
+        <strong>
+          {page
+            ? 'Component dependencies'
+            : `API consumers · ${requests.length}`}
+        </strong>
         {rescan}
       </div>
       {data.partial && (
         <p className="muted">
-          Partial graph. Some files or imports could not be inspected.
+          Partial results. Some files or imports could not be inspected.
         </p>
       )}
       {page && (
@@ -152,14 +162,19 @@ export function DependencyInspector({
       )}
       {!page && (
         <p className="muted">
-          Pages that import a request site, directly or through layouts. Actual
-          calls depend on runtime behavior.
+          Select a request to open its source. Listed pages import the file
+          directly or through other modules.
         </p>
       )}
       {(!page || requests.length > 0) && (
         <div className="requests">
           {page && <h3>Local requests</h3>}
-          {!requests.length && <p>No matching fetch or Axios calls found.</p>}
+          {!requests.length && (
+            <p>
+              No matching {method?.name} fetch or Axios calls found. Check the
+              selected method or use Find links to search for path literals.
+            </p>
+          )}
           <ul>
             {requests.slice(0, limit).map((r, index) => (
               <li key={index}>
@@ -172,6 +187,9 @@ export function DependencyInspector({
                 </div>
                 <code>{r.target}</code>
                 <SourceLink source={r.source} onOpen={onOpen} />
+                {!page && !r.pages.length && (
+                  <span className="muted">No page import traced</span>
+                )}
                 {r.pages.map((key) => {
                   const caller = byId.get(key);
                   return (

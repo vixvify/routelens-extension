@@ -93,7 +93,7 @@ export function RouteDetails({
     sections.push('HTTP exports');
   if (observations.length) sections.push('Rendering');
   if (diagnostics.length) sections.push('Diagnostics');
-  const first = sections[0];
+  const first = sections[0] ?? (route.kind === 'page' ? 'Metadata' : undefined);
   if (route.kind === 'page') sections.unshift('Components', 'Metadata');
   else if (isPrimaryRoute(route)) sections.unshift('Consumers');
   if (isPrimaryRoute(route)) sections.unshift('Find links');
@@ -152,6 +152,12 @@ export function RouteDetails({
             </button>
           ))}
         </div>
+      )}
+      {!current && sections.includes('Consumers') && (
+        <section className="muted">
+          Choose Consumers to find {focusMethod?.name} requests, or Find links
+          to search across methods.
+        </section>
       )}
       {current === 'Metadata' && (
         <MetadataInspector
