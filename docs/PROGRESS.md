@@ -41,3 +41,8 @@ Named slots are structural. Interception targets, runtime rendering modes, cross
 - Overview now traces a concrete URL and expands layouts into their descendant pages. The inspector uses cyan, mint and orange accents in its dark theme.
 - Find links includes browser navigation, requests, forms and unsaved edits to existing project files. Unverified path literals, branches and templates are possible matches. Arbitrary runtime destinations and cross-module evaluation remain unsupported.
 - `pnpm check` passed 30 tests plus formatting, lint, type checks and builds. Tested the bundled UI with local fixture data at 390, 760 and 1120 px. In an isolated VS Code Development Host, the Pages view listed nine references to the dynamic user route. Filtering for Replace and opening the first hit selected `components/navigation.tsx` at line 22, column 45. The native picker also opened the expected about link. Built the local VSIX.
+
+## Page and API inspection
+
+- Core tests verify local imports, shared and client module paths, request methods, reachable pages and selected metadata declarations. The analysis is static. Raw metadata stays out of exported reports.
+- The extension accepts route IDs against the selected snapshot for on-demand inspections. Frontend integration, browser checks and VSIX validation are pending.

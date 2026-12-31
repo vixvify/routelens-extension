@@ -10,7 +10,7 @@ export class Inspector implements vscode.Disposable {
   private selectedProjectId: string | null = null;
   private pendingReveal: string | null = null;
   private ready = false;
-  private linkSearch?: AbortController;
+  private inspection?: AbortController;
   private readonly listener: vscode.Disposable;
 
   constructor(
@@ -18,7 +18,7 @@ export class Inspector implements vscode.Disposable {
     private readonly service: AnalysisService,
   ) {
     this.listener = service.onDidChange((state) => {
-      this.linkSearch?.abort();
+      this.inspection?.abort();
       if (
         this.selectedProjectId !== state.selectedProjectId ||
         (this.routeId && !service.route(this.routeId))
@@ -79,18 +79,19 @@ export class Inspector implements vscode.Disposable {
           void this.service.openSource(message.source, message.snapshot);
           break;
         case 'findRouteLinks':
-          void this.searchLinks(message.routeId, message.snapshot);
+        case 'inspectDependencies':
+          void this.search(message.type, message.routeId, message.snapshot);
           break;
       }
     });
     const visibility = panel.onDidChangeViewState(({ webviewPanel }) => {
       if (!webviewPanel.visible) {
         this.ready = false;
-        this.linkSearch?.abort();
+        this.inspection?.abort();
       }
     });
     panel.onDidDispose(() => {
-      this.linkSearch?.abort();
+      this.inspection?.abort();
       receiver.dispose();
       visibility.dispose();
       this.panel = undefined;
@@ -127,10 +128,27 @@ export class Inspector implements vscode.Disposable {
     if (this.ready) this.post({ type: 'routeSelected', routeId });
   }
 
-  private async searchLinks(routeId: string, snapshot: number): Promise<void> {
-    this.linkSearch?.abort();
+  private async search(
+    type: 'findRouteLinks' | 'inspectDependencies',
+    routeId: string,
+    snapshot: number,
+  ): Promise<void> {
+    this.inspection?.abort();
     const controller = new AbortController();
-    this.linkSearch = controller;
+    this.inspection = controller;
+    if (type === 'inspectDependencies') {
+      const result = await this.service
+        .dependencies(routeId, snapshot, controller.signal)
+        .catch(() => null);
+      if (!controller.signal.aborted)
+        this.post({
+          type: 'dependencies',
+          routeId,
+          snapshot,
+          result: result ?? null,
+        });
+      return;
+    }
     const links = await this.service
       .findLinks(routeId, snapshot, controller.signal)
       .catch(() => null);

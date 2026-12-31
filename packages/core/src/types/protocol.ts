@@ -1,3 +1,4 @@
+import type { Dependencies } from '../inspection/dependencies.js';
 import type { RouteLink } from '../navigation/link-index.js';
 import type { Analysis, AppDirectory, SourceLocation } from './model.js';
 
@@ -31,6 +32,12 @@ export interface LinkResult {
 export type HostMessage =
   | LinkResult
   | {
+      type: 'dependencies';
+      routeId: string;
+      snapshot: number;
+      result: Dependencies | null;
+    }
+  | {
       type: 'initialAnalysis' | 'analysisUpdated';
       state: InspectorState;
       routeId: string | null;
@@ -45,7 +52,7 @@ export type ClientMessage =
   | { type: 'ready' | 'refresh' }
   | { type: 'selectProject'; projectId: string }
   | {
-      type: 'selectRoute' | 'findRouteLinks';
+      type: 'selectRoute' | 'findRouteLinks' | 'inspectDependencies';
       routeId: string;
       snapshot: number;
     }
@@ -75,6 +82,7 @@ export function parseClientMessage(value: unknown): ClientMessage | null {
         : null;
     case 'selectRoute':
     case 'findRouteLinks':
+    case 'inspectDependencies':
       return identifier(value.routeId) && positiveInteger(value.snapshot)
         ? { type: value.type, routeId: value.routeId, snapshot: value.snapshot }
         : null;
