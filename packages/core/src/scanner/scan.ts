@@ -37,6 +37,7 @@ export async function scanProject(
     files: [],
     diagnostics: [],
     observations: [],
+    metadata: [],
     slots: [],
   };
   const root = await realpath(project.root);

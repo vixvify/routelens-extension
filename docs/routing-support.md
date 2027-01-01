@@ -39,3 +39,15 @@ Changes in the selected App Router directory are debounced, and unchanged AST re
 The API Inspector gives each explicit HTTP export its own row. Select a method to view its source location. Route Details displays one applicable section at a time. The graph displays up to 90 route entries per page with their structural ancestors. Dashed edges connect layouts across groups or slots.
 
 The JSON report uses schema version 1 and stores project metadata, route entries, inventory, slot metadata, source observations, and diagnostics. A source location contains a relative path and one-based line and column. The report contains no complete source files or environment values.
+
+## Page components
+
+Components starts at the selected page's default function or arrow export. It groups JSX component tags by name and links to the first use. Counts reflect occurrences in source code. HTML tags, imports without JSX usage and surrounding layouts are excluded. For example, both tags in `<Panel><Item /></Panel>` are written directly by the page. Conditional branches and inline callbacks can contribute tags even if they never run.
+
+Component Tree follows each tag to its own local definition and lists the JSX written there. It stops cycles and shares repeated definitions. It supports local functions, function expressions, arrows, default and named imports, namespace tags and explicit re-exports. Relative paths, index files, TypeScript extension substitutions, baseUrl, exact aliases and trailing wildcard aliases declared directly in a root tsconfig.json or jsconfig.json are supported.
+
+The tree describes source relationships. Package internals, classes, higher-order wrappers, computed component choices, inherited configs and wildcard re-exports may remain unresolved. The original JSX usage stays available. Scans read up to 250 local files, 1 MiB per file, 12 MiB in total, with limits of 1,000 grouped tag references and 24 levels. Use Rescan for updated files, including unsaved changes to existing files.
+
+## Metadata
+
+Metadata groups supported declarations by layout and page in filesystem order. It shows title forms, descriptions, keywords, selected Open Graph and Twitter fields, canonical URLs, robots flags, category and application name. It follows simple file-local constants and exported aliases. URL query strings and fragments are omitted. Inspection is limited to 100 fields per file, eight levels of indirection and 512 characters per string. The view does not merge values into a final document head, execute generators, follow imported values or inspect file-based metadata. Metadata values and component results stay out of JSON exports.

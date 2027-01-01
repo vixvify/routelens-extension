@@ -4,6 +4,7 @@ import { basename } from 'node:path';
 import * as vscode from 'vscode';
 import {
   discoverProjects,
+  inspectComponents,
   isAnalysisFile,
   isIgnoredDirectory,
   isInside,
@@ -35,6 +36,7 @@ function workspaceRoots(): string[] {
 function collectSources(analysis: Analysis): Set<string> {
   return new Set(
     [
+      ...analysis.metadata.map(({ source }) => source),
       ...analysis.files.map(({ source }) => source),
       ...analysis.routes.flatMap((route) =>
         route.methods.map(({ source }) => source),
@@ -158,11 +160,11 @@ export class AnalysisService implements vscode.Disposable {
     return this.routes.get(id);
   }
 
-  async findLinks(
+  private async inspectionOptions(
     routeId: string,
     snapshot: number,
     signal: AbortSignal,
-  ): Promise<RouteLink[] | undefined> {
+  ) {
     const project = this.selectedProject;
     const route = this.route(routeId, snapshot);
     const { state } = this;
@@ -170,7 +172,6 @@ export class AnalysisService implements vscode.Disposable {
       !vscode.workspace.isTrusted ||
       !project ||
       !route ||
-      !isPrimaryRoute(route) ||
       state.status !== 'ready'
     )
       return undefined;
@@ -186,8 +187,8 @@ export class AnalysisService implements vscode.Disposable {
         )
         .map((doc) => [relativePath(project.root, doc.uri.fsPath), doc]),
     );
-    const links = await this.linkIndex.find({
-      editedText: (path) => edited.get(path)?.getText(),
+    return {
+      editedText: (path: string) => edited.get(path)?.getText(),
       projectRoot: project.root,
       excludedRoots: [...this.byId.values()]
         .filter(
@@ -198,7 +199,31 @@ export class AnalysisService implements vscode.Disposable {
       route,
       routes: state.analysis.routes,
       signal,
-    });
+    };
+  }
+
+  async components(routeId: string, snapshot: number, signal: AbortSignal) {
+    const options = await this.inspectionOptions(routeId, snapshot, signal);
+    if (!options || options.route.kind !== 'page') return;
+    const result = await inspectComponents(options);
+    if (signal.aborted || !this.route(routeId, snapshot)) return;
+    for (const item of result.roots) this.sources.add(sourceKey(item.source));
+    for (const entry of result.definitions) {
+      this.sources.add(sourceKey(entry.source));
+      for (const child of entry.children)
+        this.sources.add(sourceKey(child.source));
+    }
+    return result;
+  }
+
+  async findLinks(
+    routeId: string,
+    snapshot: number,
+    signal: AbortSignal,
+  ): Promise<RouteLink[] | undefined> {
+    const options = await this.inspectionOptions(routeId, snapshot, signal);
+    if (!options || !isPrimaryRoute(options.route)) return;
+    const links = await this.linkIndex.find(options);
     if (signal.aborted || !this.route(routeId, snapshot)) return undefined;
     for (const { source } of links) this.sources.add(sourceKey(source));
     return links;

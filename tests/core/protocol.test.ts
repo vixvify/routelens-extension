@@ -42,3 +42,18 @@ it('validates intent, identity, snapshot and source location fields', () => {
   ).toBeNull();
   expect(parseClientMessage(null)).toBeNull();
 });
+it('accepts component inspection only for route identities and a valid snapshot', () => {
+  const request = {
+    type: 'inspectComponents',
+    routeId: 'app/page.tsx',
+    snapshot: 2,
+  };
+  expect(parseClientMessage({ ...request, path: '../outside.ts' })).toEqual(
+    request,
+  );
+  expect(
+    parseClientMessage({ ...request, type: 'inspectDependencies' }),
+  ).toBeNull();
+  expect(parseClientMessage({ ...request, snapshot: 0 })).toBeNull();
+  expect(parseClientMessage({ ...request, routeId: '' })).toBeNull();
+});

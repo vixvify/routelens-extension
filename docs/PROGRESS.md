@@ -41,3 +41,10 @@ Named slots are structural. Interception targets, runtime rendering modes, cross
 - Overview now traces a concrete URL and expands layouts into their descendant pages. The inspector uses cyan, mint and orange accents in its dark theme.
 - Find links includes browser navigation, requests, forms and unsaved edits to existing project files. Unverified path literals, branches and templates are possible matches. Arbitrary runtime destinations and cross-module evaluation remain unsupported.
 - `pnpm check` passed 30 tests plus formatting, lint, type checks and builds. Tested the bundled UI with local fixture data at 390, 760 and 1120 px. In an isolated VS Code Development Host, the Pages view listed nine references to the dynamic user route. Filtering for Replace and opening the first hit selected `components/navigation.tsx` at line 22, column 45. The native picker also opened the expected about link. Built the local VSIX.
+
+## Page component inspection
+
+- Replaced the file import graph with direct page JSX and expandable component definitions. Removed API Consumers. Metadata, route graph and Find links remain separate.
+- Component navigation accepts only positions returned for the current snapshot. Resolver limits and unsupported JSX patterns are documented in [routing support](routing-support.md).
+- Local 0.1.2 verification passed. `pnpm check` ran 37 tests plus formatting, lint, type checks and builds. The Development Host smoke test passed. Browser checks covered both component views at 390, 760 and 1120 px, including switching without rescanning, Rescan and navigation to the first use.
+- Installed the VSIX in a separate VS Code profile. The demo showed UserActions with ActionButton grouped twice and opened its definition at line 4. Confirmed the API panel no longer offers Consumers. Also checked metadata, inline links, URL and file lookup, refresh and schema v1 export. No publication or release.

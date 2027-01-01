@@ -1,3 +1,5 @@
+import { MetadataInspector } from './metadata';
+import { Components } from './components';
 import { Icon, Pattern } from '../../components/visuals';
 import { useMemo, useState } from 'react';
 import { isPrimaryRoute } from '@routelens/core/model';
@@ -13,6 +15,9 @@ import { IncomingLinks } from './incoming-links';
 import type { OpenSource } from '../../components/shared';
 
 type Section =
+  | 'Components'
+  | 'Metadata'
+  | 'Component Tree'
   | 'Find links'
   | 'Parameters'
   | 'Layouts'
@@ -88,7 +93,9 @@ export function RouteDetails({
     sections.push('HTTP exports');
   if (observations.length) sections.push('Rendering');
   if (diagnostics.length) sections.push('Diagnostics');
-  const first = sections[0];
+  const first = sections[0] ?? (route.kind === 'page' ? 'Metadata' : undefined);
+  if (route.kind === 'page')
+    sections.unshift('Components', 'Component Tree', 'Metadata');
   if (isPrimaryRoute(route)) sections.unshift('Find links');
   const current = section && sections.includes(section) ? section : first;
 
@@ -140,11 +147,28 @@ export function RouteDetails({
               aria-pressed={current === name}
               onClick={() => setSection(name)}
             >
+              {name === 'Component Tree' && <Icon name="graph" size={14} />}
               {name === 'Find links' && <Icon name="links" size={14} />}
               {name}
             </button>
           ))}
         </div>
+      )}
+      {current === 'Metadata' && (
+        <MetadataInspector
+          route={route}
+          fields={analysis.metadata}
+          onOpen={onOpen}
+        />
+      )}
+      {(current === 'Components' || current === 'Component Tree') && (
+        <Components
+          key={snapshot}
+          id={route.id}
+          tree={current === 'Component Tree'}
+          onOpen={onOpen}
+          snapshot={snapshot}
+        />
       )}
       {current === 'Find links' && (
         <IncomingLinks

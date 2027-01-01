@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- List component tags used by a page and expand local JSX definitions in Component Tree. Removed the file dependency graph and API Consumers.
+- Resolve local baseUrl imports, path aliases with fallback targets and JavaScript specifiers backed by TypeScript files.
+- Inspect static metadata and generator locations with navigation to the source.
+
 - Trace URLs and explore layout impact in Overview. Browse inline references, filter by source or call, and rescan unsaved edits to existing files.
 - Detect more link targets including browser navigation, form actions, request calls, concatenated paths and possible pathname literals.
 

@@ -13,3 +13,8 @@ export {
   isInside,
   relativePath,
 } from './filesystem.js';
+export { inspectComponents } from './inspection/components.js';
+export type {
+  ComponentInspection,
+  ComponentUse,
+} from './inspection/components.js';

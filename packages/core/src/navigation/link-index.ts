@@ -27,6 +27,51 @@ function unavailable(error: unknown): boolean {
   return isMissing(error) || code === 'EACCES' || code === 'EPERM';
 }
 
+async function* projectSources(
+  root: string,
+  excludedRoots: readonly string[],
+  signal?: AbortSignal,
+) {
+  const excluded = new Set(
+    excludedRoots.map((path) => relativePath(root, path)).filter(Boolean),
+  );
+  const pending = [''];
+  while (pending.length) {
+    signal?.throwIfAborted();
+    const directory = pending.pop()!;
+    const absolute = join(root, directory);
+    let entries;
+    try {
+      if (relativePath(root, await realpath(absolute)) !== directory) continue;
+      entries = await readDirectory(absolute, signal);
+    } catch (error) {
+      if (unavailable(error)) continue;
+      throw error;
+    }
+    for (const entry of entries) {
+      signal?.throwIfAborted();
+      const path = directory ? `${directory}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (
+          !isIgnoredDirectory(entry.name) &&
+          !excluded.has(path) &&
+          path !== 'public'
+        )
+          pending.push(path);
+        continue;
+      }
+      if (
+        !entry.isFile() ||
+        entry.name.startsWith('.') ||
+        !/\.(?:[jt]sx?|[cm][jt]s)$/iu.test(entry.name) ||
+        /\.d\.[cm]?ts$/iu.test(entry.name)
+      )
+        continue;
+      yield path;
+    }
+  }
+}
+
 export class RouteLinkIndex {
   private root?: string;
   private files = new Map<string, CachedFile>();
@@ -46,10 +91,6 @@ export class RouteLinkIndex {
     const previous =
       this.root === root ? this.files : new Map<string, CachedFile>();
     const next = new Map<string, CachedFile>();
-    const excluded = new Set(
-      excludedRoots.map((path) => relativePath(root, path)).filter(Boolean),
-    );
-    const pending = [''];
     const matches = new RouteMatcher(routes);
     const literalConfidence = new Map<
       string,
@@ -57,72 +98,38 @@ export class RouteLinkIndex {
     >();
     const found: RouteLink[] = [];
 
-    while (pending.length) {
-      signal?.throwIfAborted();
-      const directory = pending.pop()!;
-      const absolute = join(root, directory);
-      let entries;
-      try {
-        if (relativePath(root, await realpath(absolute)) !== directory)
-          continue;
-        entries = await readDirectory(absolute, signal);
-      } catch (error) {
-        if (unavailable(error)) continue;
-        throw error;
-      }
-      for (const entry of entries) {
-        signal?.throwIfAborted();
-        const path = directory ? `${directory}/${entry.name}` : entry.name;
-        if (entry.isDirectory()) {
-          if (
-            !isIgnoredDirectory(entry.name) &&
-            !excluded.has(path) &&
-            path !== 'public'
-          )
-            pending.push(path);
+    for await (const path of projectSources(root, excludedRoots, signal)) {
+      const parsed = await readLinks(
+        root,
+        path,
+        previous.get(path),
+        signal,
+        options.editedText,
+      );
+      if (!parsed) continue;
+      if (parsed.fingerprint) next.set(path, parsed);
+      for (const link of parsed.links) {
+        if ('template' in link.target) {
+          if (matchesRouteTemplate(route, link.target.template))
+            found.push({ ...link, confidence: 'possible' });
           continue;
         }
-        if (
-          !entry.isFile() ||
-          entry.name.startsWith('.') ||
-          !/\.(?:[jt]sx?|[cm][jt]s)$/iu.test(entry.name) ||
-          /\.d\.[cm]?ts$/iu.test(entry.name)
-        )
-          continue;
-        const parsed = await readLinks(
-          root,
-          path,
-          previous.get(path),
-          signal,
-          options.editedText,
-        );
-        if (!parsed) continue;
-        if (parsed.fingerprint) next.set(path, parsed);
-        for (const link of parsed.links) {
-          if ('template' in link.target) {
-            if (matchesRouteTemplate(route, link.target.template))
-              found.push({ ...link, confidence: 'possible' });
-            continue;
-          }
-          const { path: target } = link.target;
-          if (!literalConfidence.has(target)) {
-            const resolved = matches.match(target);
-            const confidence = resolved.some(
-              (item) => item.route.id === route.id,
-            )
-              ? resolved.length === 1
-                ? 'matched'
-                : 'possible'
-              : undefined;
-            literalConfidence.set(target, confidence);
-          }
-          const confidence = literalConfidence.get(target);
-          if (confidence)
-            found.push({
-              ...link,
-              confidence: link.uncertain ? 'possible' : confidence,
-            });
+        const { path: target } = link.target;
+        if (!literalConfidence.has(target)) {
+          const resolved = matches.match(target);
+          const confidence = resolved.some((item) => item.route.id === route.id)
+            ? resolved.length === 1
+              ? 'matched'
+              : 'possible'
+            : undefined;
+          literalConfidence.set(target, confidence);
         }
+        const confidence = literalConfidence.get(target);
+        if (confidence)
+          found.push({
+            ...link,
+            confidence: link.uncertain ? 'possible' : confidence,
+          });
       }
     }
 

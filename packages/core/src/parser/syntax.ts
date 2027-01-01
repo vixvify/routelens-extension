@@ -31,3 +31,25 @@ export function unwrap(expression: ts.Expression): ts.Expression {
   }
   return expression;
 }
+
+export function checkerFor(source: ts.SourceFile): ts.TypeChecker {
+  const options: ts.CompilerOptions = {
+    noLib: true,
+    noResolve: true,
+    allowJs: true,
+    jsx: ts.JsxEmit.Preserve,
+    target: ts.ScriptTarget.Latest,
+  };
+  const host: ts.CompilerHost = {
+    getSourceFile: (name) => (name === source.fileName ? source : undefined),
+    fileExists: () => false,
+    readFile: () => undefined,
+    getDefaultLibFileName: () => '',
+    getCurrentDirectory: () => '',
+    getCanonicalFileName: (name) => name,
+    getNewLine: () => '\n',
+    useCaseSensitiveFileNames: () => true,
+    writeFile: () => {},
+  };
+  return ts.createProgram([source.fileName], options, host).getTypeChecker();
+}

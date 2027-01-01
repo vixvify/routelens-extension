@@ -1,7 +1,7 @@
 import ts from 'typescript';
 import { localPath } from '../routing/match-url.js';
 import type { SourceLocation } from '../types/model.js';
-import { location, parseSource, unwrap } from './syntax.js';
+import { checkerFor, location, parseSource, unwrap } from './syntax.js';
 
 export type NavigationKind =
   | 'Link'
@@ -34,28 +34,6 @@ const routerMethods = new Map<string, NavigationKind>([
   ['replace', 'Replace'],
   ['prefetch', 'Prefetch'],
 ]);
-
-function checkerFor(source: ts.SourceFile): ts.TypeChecker {
-  const options: ts.CompilerOptions = {
-    noLib: true,
-    noResolve: true,
-    allowJs: true,
-    jsx: ts.JsxEmit.Preserve,
-    target: ts.ScriptTarget.Latest,
-  };
-  const host: ts.CompilerHost = {
-    getSourceFile: (name) => (name === source.fileName ? source : undefined),
-    fileExists: () => false,
-    readFile: () => undefined,
-    getDefaultLibFileName: () => '',
-    getCurrentDirectory: () => '',
-    getCanonicalFileName: (name) => name,
-    getNewLine: () => '\n',
-    useCaseSensitiveFileNames: () => true,
-    writeFile: () => {},
-  };
-  return ts.createProgram([source.fileName], options, host).getTypeChecker();
-}
 
 export function inspectNavigationLinks(
   path: string,
@@ -145,11 +123,6 @@ export function inspectNavigationLinks(
         browserApi(owner, 'location')
       )
         return 'Location';
-      if (
-        /^(get|put|post|delete|patch|options|head)$/u.test(method) &&
-        imported(owner, 'axios') === 'default'
-      )
-        return 'Axios';
     }
     const name = imported(node, 'next/navigation');
     if (name === 'redirect') return 'Redirect';
@@ -196,6 +169,50 @@ export function inspectNavigationLinks(
       : undefined;
   }
 
+  function localValue(expression: ts.Expression) {
+    const value = unwrap(expression);
+    const init = ts.isIdentifier(value) && constant(value);
+    return init ? unwrap(init) : value;
+  }
+
+  // undefined means absent, null means the effective option is unknown.
+  function option(
+    expression: ts.Expression | undefined,
+    key: string,
+  ): string | null | undefined {
+    if (!expression) return undefined;
+    const obj = localValue(expression);
+    if (!ts.isObjectLiteralExpression(obj)) return null;
+    for (const field of [...obj.properties].reverse()) {
+      if (ts.isSpreadAssignment(field) || ts.isComputedPropertyName(field.name))
+        return null;
+      if (
+        !(ts.isIdentifier(field.name) || ts.isStringLiteral(field.name)) ||
+        field.name.text !== key
+      )
+        continue;
+      if (!ts.isPropertyAssignment(field)) return null;
+      const value = localValue(field.initializer);
+      consumed.add(value);
+      return ts.isStringLiteralLike(value) ? value.text : null;
+    }
+    return undefined;
+  }
+
+  function axiosBase(owner: ts.Expression) {
+    if (imported(owner, 'axios') === 'default') return '';
+    const instance = localValue(owner);
+    if (
+      !ts.isCallExpression(instance) ||
+      !ts.isPropertyAccessExpression(instance.expression) ||
+      instance.expression.name.text !== 'create' ||
+      imported(instance.expression.expression, 'axios') !== 'default'
+    )
+      return null;
+    const base = option(instance.arguments[0], 'baseURL');
+    return base === undefined ? '' : base;
+  }
+
   // Only evaluate bounded string structure. Unresolved pieces stay symbolic.
   function fragment(node: ts.Expression, depth: number): string {
     if (depth > 8) return placeholder;
@@ -232,16 +249,17 @@ export function inspectNavigationLinks(
     depth = 0,
     uncertain = false,
     origin = expression,
+    base = '',
   ): void {
     if (depth > 8) return;
     const value = unwrap(expression);
     if (ts.isIdentifier(value)) {
       const init = constant(value);
-      if (init) return add(kind, init, depth + 1, uncertain, origin);
+      if (init) return add(kind, init, depth + 1, uncertain, origin, base);
     }
     if (ts.isConditionalExpression(value)) {
-      add(kind, value.whenTrue, depth + 1, true);
-      add(kind, value.whenFalse, depth + 1, true);
+      add(kind, value.whenTrue, depth + 1, true, undefined, base);
+      add(kind, value.whenFalse, depth + 1, true, undefined, base);
       return;
     }
     if (kind === 'Link' && ts.isObjectLiteralExpression(value)) {
@@ -260,7 +278,16 @@ export function inspectNavigationLinks(
         add(kind, pathname[0].initializer, depth + 1, uncertain, origin);
       return;
     }
-    const target = targetFrom(fragment(value, 0));
+    const raw = fragment(value, 0);
+    if (
+      base &&
+      (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu.test(raw) ||
+        raw.startsWith(placeholder))
+    )
+      return;
+    const target = targetFrom(
+      base ? base.replace(/\/+$/u, '') + '/' + raw.replace(/^\/+/, '') : raw,
+    );
     if (target)
       links.push({
         kind,
@@ -302,8 +329,25 @@ export function inspectNavigationLinks(
         node.arguments[
           kind === 'Push state' || kind === 'Replace state' ? 2 : 0
         ];
-      if (kind && argument && !ts.isSpreadElement(argument))
-        add(kind, argument);
+      if (argument && !ts.isSpreadElement(argument)) {
+        const callee = unwrap(node.expression);
+        if (kind) add(kind, argument);
+        else if (
+          ts.isPropertyAccessExpression(callee) &&
+          /^(get|put|post|delete|patch|options|head)$/u.test(callee.name.text)
+        ) {
+          const method = callee.name.text.toUpperCase();
+          const client = axiosBase(callee.expression);
+          if (client !== null) {
+            const options =
+              node.arguments[['POST', 'PUT', 'PATCH'].includes(method) ? 2 : 1];
+            const override = option(options, 'baseURL');
+            const base = override === undefined ? client : override;
+            if (base !== null && (!base || /^\/(?!\/)[^?#\\]*$/u.test(base)))
+              add('Axios', argument, 0, false, argument, base);
+          }
+        }
+      }
     } else if (
       ts.isPropertyAssignment(node) &&
       (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&

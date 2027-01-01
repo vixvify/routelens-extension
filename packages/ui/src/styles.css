@@ -1012,3 +1012,61 @@ select {
     outline-offset: -2px;
   }
 }
+.metadata h3 {
+  margin-top: 16px;
+}
+.metadata dl > div {
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+}
+.metadata dt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.metadata dt > code {
+  color: var(--signal);
+}
+.metadata dd {
+  margin-top: 3px;
+}
+.component-list {
+  margin: 10px 0;
+  overflow: auto;
+}
+.component-list ul {
+  margin-left: 9px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+.component-row {
+  display: grid;
+  grid-template-columns: 20px minmax(90px, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.component-row:hover {
+  background: var(--hover);
+}
+.component-row > :first-child {
+  color: var(--signal);
+  justify-self: center;
+}
+.component-row [aria-expanded] {
+  width: 22px;
+  font-size: 16px;
+}
+.component-row div {
+  font-weight: 600;
+}
+.component-row > .source-link {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.component-row > .source-link:hover {
+  color: var(--accent);
+}

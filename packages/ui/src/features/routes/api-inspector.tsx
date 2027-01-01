@@ -132,7 +132,7 @@ export function ApiInspector({
           />
         </section>
         <RouteDetails
-          key={active?.key}
+          key={active?.route.id}
           route={active?.route}
           focusMethod={active?.method ?? null}
           analysis={analysis}

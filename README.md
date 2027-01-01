@@ -6,13 +6,21 @@ RouteLens is a local VS Code inspector for Next.js App Router projects. It reads
 
 ## Install and use
 
-RouteLens targets VS Code desktop 1.95 or newer. Build the VSIX from this repository, then run **Extensions: Install from VSIX…** and choose `.artifacts/routelens-0.1.0.vsix`. The package uses a local development publisher identifier.
+RouteLens targets VS Code desktop 1.95 or newer. Build the VSIX from this repository, then run **Extensions: Install from VSIX…** and choose `.artifacts/routelens-0.1.2.vsix`. The package uses a local development publisher identifier.
 
 1. Open a trusted workspace with a Next.js project.
 2. Open the Command Palette with **Ctrl+Shift+P** or **Cmd+Shift+P** and run **RouteLens: Open Inspector**.
 3. In **Overview**, paste a path or URL into **Trace URL** to see parameters, layouts and source. Expand a row in **Layout impact** to browse pages under that layout.
 4. Use **Explorer** to search all routes, **Pages** to browse pages, **Graph** to trace relationships, and **API** to inspect individual HTTP exports.
 5. Select a route and open **Find links**. Filter references by file, call or path. Click a result to jump to the expression, or choose **Rescan** after editing. Possible matches can include unrelated pathname strings.
+
+### Inspect a page or endpoint
+
+In **Pages**, select a page and open **Components** to see the component tags written directly in the page's JSX. Repeated tags share one row. Click a linked name to open its definition or the line number to jump to its first use. **Component Tree** lets you expand a component to see which tags its own JSX uses. Choose **Rescan** after changing a component.
+
+Open **Metadata** to compare supported declarations from the root layout through the page. Click a line to jump to the declaration. RouteLens marks unresolved expressions and identifies `generateMetadata` without executing it.
+
+Try `/dashboard/users/[id]` in the F5 demo. The page uses `UserActions`, which uses `ActionButton` twice. In **API**, select a method to open its handler or use **Find links** to see references across methods.
 
 The RouteLens Activity Bar view shows App Router folders, groups, pages, handlers, and special files. It offers quick search through **RouteLens: Go to Route**. Saved edits refresh the analysis. Use **RouteLens: Refresh Analysis** to rescan project metadata or **RouteLens: Select Project** to switch projects.
 
@@ -59,7 +67,7 @@ For local packaging and installation, run
 
 ```sh
 pnpm package:vsix
-code --install-extension .artifacts/routelens-0.1.0.vsix
+code --install-extension .artifacts/routelens-0.1.2.vsix
 ```
 
 Set `ROUTELENS_VSCODE_EXECUTABLE` to the desktop executable path and run `pnpm test:host` after a build to run the smoke test in an isolated profile. On Windows, use the path to `Code.exe`.
