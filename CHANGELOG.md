@@ -2,10 +2,8 @@
 
 ## Unreleased
 
-- Find request sites without a page import, follow directly imported Axios instances and keep Consumers open when switching methods on an endpoint.
+- List component tags used by a page and expand local JSX definitions in Component Tree. Removed the file dependency graph and API Consumers.
 - Resolve local baseUrl imports, path aliases with fallback targets and JavaScript specifiers backed by TypeScript files.
-
-- Explore page imports and client boundaries in a filterable graph. Trace API method consumers back to pages and layouts.
 - Inspect static metadata and generator locations with navigation to the source.
 
 - Trace URLs and explore layout impact in Overview. Browse inline references, filter by source or call, and rescan unsaved edits to existing files.

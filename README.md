@@ -6,7 +6,7 @@ RouteLens is a local VS Code inspector for Next.js App Router projects. It reads
 
 ## Install and use
 
-RouteLens targets VS Code desktop 1.95 or newer. Build the VSIX from this repository, then run **Extensions: Install from VSIX…** and choose `.artifacts/routelens-0.1.1.vsix`. The package uses a local development publisher identifier.
+RouteLens targets VS Code desktop 1.95 or newer. Build the VSIX from this repository, then run **Extensions: Install from VSIX…** and choose `.artifacts/routelens-0.1.2.vsix`. The package uses a local development publisher identifier.
 
 1. Open a trusted workspace with a Next.js project.
 2. Open the Command Palette with **Ctrl+Shift+P** or **Cmd+Shift+P** and run **RouteLens: Open Inspector**.
@@ -16,13 +16,11 @@ RouteLens targets VS Code desktop 1.95 or newer. Build the VSIX from this reposi
 
 ### Inspect a page or endpoint
 
-In **Pages**, select a page and open **Components**. Expand a module to jump to its imports or choose **Open graph** to pan, zoom and inspect the local import graph. **Client only** narrows it to client entries, their imports and shared modules. The graph follows source files, so an edge alone cannot tell you whether a component rendered.
+In **Pages**, select a page and open **Components** to see the component tags written directly in the page's JSX. Repeated tags share one row. Click a linked name to open its definition or the line number to jump to its first use. **Component Tree** lets you expand a component to see which tags its own JSX uses. Choose **Rescan** after changing a component.
 
 Open **Metadata** to compare supported declarations from the root layout through the page. Click a line to jump to the declaration. RouteLens marks unresolved expressions and identifies `generateMetadata` without executing it.
 
-In **API**, select a method and open **Consumers** to find matching fetch or Axios calls. Click a request file to open the call site. Where an import chain leads to a page, the page is linked too. Switch methods on the same endpoint to filter the results without rescanning. Method and path uncertainty are marked explicitly. **Rescan** updates dependencies after editing ordinary modules.
-
-Try these views on `/dashboard/users/[id]` and `PATCH /api/users/[id]` in the F5 demo.
+Try `/dashboard/users/[id]` in the F5 demo. The page uses `UserActions`, which uses `ActionButton` twice. In **API**, select a method to open its handler or use **Find links** to see references across methods.
 
 The RouteLens Activity Bar view shows App Router folders, groups, pages, handlers, and special files. It offers quick search through **RouteLens: Go to Route**. Saved edits refresh the analysis. Use **RouteLens: Refresh Analysis** to rescan project metadata or **RouteLens: Select Project** to switch projects.
 
@@ -69,7 +67,7 @@ For local packaging and installation, run
 
 ```sh
 pnpm package:vsix
-code --install-extension .artifacts/routelens-0.1.1.vsix
+code --install-extension .artifacts/routelens-0.1.2.vsix
 ```
 
 Set `ROUTELENS_VSCODE_EXECUTABLE` to the desktop executable path and run `pnpm test:host` after a build to run the smoke test in an isolated profile. On Windows, use the path to `Code.exe`.
