@@ -3,7 +3,7 @@ import { inspectExports } from './exports.js';
 import { httpMethods } from '../types/model.js';
 import { localPath } from '../routing/match-url.js';
 import type { SourceLocation } from '../types/model.js';
-import { location, parseSource, unwrap } from './syntax.js';
+import { checkerFor, location, parseSource, unwrap } from './syntax.js';
 
 export type NavigationKind =
   | 'Link'
@@ -37,28 +37,6 @@ const routerMethods = new Map<string, NavigationKind>([
   ['replace', 'Replace'],
   ['prefetch', 'Prefetch'],
 ]);
-
-function checkerFor(source: ts.SourceFile): ts.TypeChecker {
-  const options: ts.CompilerOptions = {
-    noLib: true,
-    noResolve: true,
-    allowJs: true,
-    jsx: ts.JsxEmit.Preserve,
-    target: ts.ScriptTarget.Latest,
-  };
-  const host: ts.CompilerHost = {
-    getSourceFile: (name) => (name === source.fileName ? source : undefined),
-    fileExists: () => false,
-    readFile: () => undefined,
-    getDefaultLibFileName: () => '',
-    getCurrentDirectory: () => '',
-    getCanonicalFileName: (name) => name,
-    getNewLine: () => '\n',
-    useCaseSensitiveFileNames: () => true,
-    writeFile: () => {},
-  };
-  return ts.createProgram([source.fileName], options, host).getTypeChecker();
-}
 
 export function inspectNavigationLinks(
   path: string,

@@ -3,13 +3,8 @@ import { inspectNavigationLinks } from '../parser/navigation-links.js';
 import { RouteMatcher, matchesRouteTemplate } from '../routing/match-url.js';
 import { posix } from 'node:path';
 import ts from 'typescript';
-import {
-  isIgnoredDirectory,
-  readProjectFile,
-  relativePath,
-  resolveProjectFile,
-  sourceAt,
-} from '../filesystem.js';
+import { sourceAt } from '../filesystem.js';
+import { localSources, type SourceOptions } from './local-sources.js';
 import { location, parseSource } from '../parser/syntax.js';
 import type { Route, SourceLocation } from '../types/model.js';
 
@@ -34,78 +29,10 @@ export interface Dependencies {
   partial: boolean;
 }
 
-interface Options {
+interface Options extends SourceOptions {
   route: Route;
   routes: readonly Route[];
-  projectRoot: string;
-  excludedRoots?: readonly string[];
-  editedText?: (path: string) => string | undefined;
-  signal?: AbortSignal;
 }
-
-const limit = 1024 * 1024;
-const extensions = [
-  '.tsx',
-  '.ts',
-  '.jsx',
-  '.js',
-  '.mjs',
-  '.mts',
-  '.cjs',
-  '.cts',
-];
-
-const substitutes = new Map([
-  ['.js', ['.ts', '.tsx']],
-  ['.jsx', ['.tsx']],
-  ['.mjs', ['.mts']],
-  ['.cjs', ['.cts']],
-]);
-
-async function aliases(root: string, signal?: AbortSignal) {
-  let baseUrl: string | undefined;
-  const paths: { prefix: string; wildcard: boolean; targets: string[] }[] = [];
-  for (const name of ['tsconfig.json', 'jsconfig.json']) {
-    const text = await readProjectFile(root, name, limit, signal);
-    if (!text) continue;
-    const config = ts.parseConfigFileTextToJson(name, text).config
-      ?.compilerOptions;
-    if (typeof config?.baseUrl === 'string') baseUrl = config.baseUrl;
-    for (const [key, targets] of Object.entries(config?.paths ?? {})) {
-      const wildcard = key.endsWith('*');
-      const prefix = wildcard ? key.slice(0, -1) : key;
-      if (prefix.includes('*') || !Array.isArray(targets)) continue;
-      paths.push({
-        prefix,
-        wildcard,
-        targets: targets.filter(
-          (t): t is string => typeof t === 'string' && !posix.isAbsolute(t),
-        ),
-      });
-    }
-    break;
-  }
-  paths.sort(
-    (a, b) =>
-      Number(a.wildcard) - Number(b.wildcard) ||
-      b.prefix.length - a.prefix.length,
-  );
-  return (id: string) => {
-    const mapping = paths.find((p) =>
-      p.wildcard ? id.startsWith(p.prefix) : id === p.prefix,
-    );
-    const candidates =
-      mapping?.targets.map((t) =>
-        posix.join(
-          baseUrl ?? '.',
-          t.replace('*', () => id.slice(mapping.prefix.length)),
-        ),
-      ) ?? [];
-    if (baseUrl !== undefined) candidates.push(posix.join(baseUrl, id));
-    return { candidates, expected: !!mapping || id.startsWith('@/') };
-  };
-}
-
 function importsOf(source: ts.SourceFile) {
   const specs: ts.StringLiteralLike[] = [];
   for (const node of source.statements) {
@@ -172,12 +99,8 @@ export async function inspectDependencies(
 ): Promise<Dependencies> {
   const { projectRoot: root, route, signal } = options;
   signal?.throwIfAborted();
-  const mappings = await aliases(root, signal);
-  const normalized = (path: string) =>
-    process.platform === 'win32' ? path.toLowerCase() : path;
-  const excluded = (options.excludedRoots ?? []).map((p) =>
-    normalized(relativePath(root, p)),
-  );
+  const { read, allowed, importedFile, extensions } =
+    await localSources(options);
   const modules = new Map<string, ModuleNode>();
   const pages =
     route.kind === 'handler'
@@ -194,44 +117,7 @@ export async function inspectDependencies(
   const lookup = new RouteMatcher(options.routes);
   const consumers: Consumer[] = [];
   const queue = new Set(roots);
-  const resolutions = new Map<string, string | null>();
   let partial = false;
-  function allowed(file: string) {
-    const path = normalized(file);
-    return (
-      !path.includes('\0') &&
-      !path.startsWith('public/') &&
-      !path.split('/').some(isIgnoredDirectory) &&
-      !excluded.some((dir) => path === dir || path.startsWith(dir + '/')) &&
-      !/\.d\.[cm]?ts$/u.test(path)
-    );
-  }
-  async function resolve(path: string) {
-    if (resolutions.has(path)) return resolutions.get(path);
-    if (!allowed(path)) return null;
-    const ext = posix.extname(path);
-
-    const candidates = extensions.includes(ext)
-      ? [
-          ...(substitutes.get(ext) ?? []).map(
-            (e) => path.slice(0, -ext.length) + e,
-          ),
-          path,
-        ]
-      : [
-          ...extensions.map((e) => path + e),
-          ...extensions.map((e) => path + '/index' + e),
-        ];
-    for (const candidate of candidates) {
-      signal?.throwIfAborted();
-      if (await resolveProjectFile(root, candidate)) {
-        resolutions.set(path, candidate);
-        return candidate;
-      }
-    }
-    resolutions.set(path, null);
-    return null;
-  }
   // Process page entries first, then look for callers without an import path from a page.
   async function* sources() {
     yield* queue;
@@ -248,18 +134,6 @@ export async function inspectDependencies(
   const clients = new Map<string, Map<string, string>>();
   const clientImports = new Map<string, Map<string, string>>();
   const requests = new Map<string, ReturnType<typeof inspectNavigationLinks>>();
-  async function read(path: string) {
-    const disk = await readProjectFile(root, path, limit, signal).catch(
-      (error: unknown) => {
-        const code = (error as NodeJS.ErrnoException).code;
-        if (code === 'EACCES' || code === 'EPERM') return null;
-        throw error;
-      },
-    );
-    if (disk === null) return null;
-    const text = options.editedText?.(path) ?? disk;
-    return Buffer.byteLength(text) > limit ? null : text;
-  }
   let count = 0;
   for await (const path of sources()) {
     signal?.throwIfAborted();
@@ -294,18 +168,7 @@ export async function inspectDependencies(
     for (const spec of importsOf(source)) {
       const id = spec.text;
       if (/\.(css|scss|sass|svg|png|jpe?g|webp|json)$/iu.test(id)) continue;
-      const { candidates, expected } =
-        id.startsWith('./') || id.startsWith('../')
-          ? {
-              candidates: [posix.join(posix.dirname(path), id)],
-              expected: true,
-            }
-          : mappings(id);
-      let child: string | null | undefined;
-      for (const candidate of candidates) {
-        child = await resolve(candidate);
-        if (child) break;
-      }
+      const { child, expected } = await importedFile(path, id);
       if (!child) {
         partial ||= expected;
         continue;
