@@ -13,8 +13,6 @@ export {
   isInside,
   relativePath,
 } from './filesystem.js';
-export { inspectDependencies } from './inspection/dependencies.js';
-export type { Dependencies, ModuleNode } from './inspection/dependencies.js';
 export { inspectComponents } from './inspection/components.js';
 export type {
   ComponentInspection,

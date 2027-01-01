@@ -276,3 +276,18 @@ it('traces const segments, concatenation, branches and catch-all targets from JS
       .map((r) => r.urlPattern),
   ).toEqual(['/docs/[[...slug]]']);
 });
+it('retains local Axios links with a static base and excludes remote clients', () => {
+  const links = inspectNavigationLinks(
+    'calls.ts',
+    `
+ import axios from 'axios';
+ const local=axios.create({baseURL:'/api'});
+ const remote=axios.create({baseURL:'https://remote.test'});
+ local.patch('people/7?draft=true',{});
+ remote.get('/api/people/7');
+ `,
+  );
+  expect(links).toMatchObject([
+    { kind: 'Axios', target: { path: '/api/people/7' } },
+  ]);
+});

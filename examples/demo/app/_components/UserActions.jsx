@@ -1,6 +1,10 @@
 'use client';
 import { useState } from 'react';
 import { loadUser, updateUser } from './users';
+function ActionButton({ onClick, children }) {
+  return <button onClick={onClick}>{children}</button>;
+}
+
 export default function UserActions({ id }) {
   const [status, setStatus] = useState('');
   async function request(action) {
@@ -13,8 +17,12 @@ export default function UserActions({ id }) {
   }
   return (
     <div>
-      <button onClick={() => request(loadUser)}>Load profile</button>
-      <button onClick={() => request(updateUser)}>Update profile</button>
+      <ActionButton onClick={() => request(loadUser)}>
+        Load profile
+      </ActionButton>
+      <ActionButton onClick={() => request(updateUser)}>
+        Update profile
+      </ActionButton>
       <output>{status}</output>
     </div>
   );

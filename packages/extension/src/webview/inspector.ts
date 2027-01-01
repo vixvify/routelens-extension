@@ -79,7 +79,7 @@ export class Inspector implements vscode.Disposable {
           void this.service.openSource(message.source, message.snapshot);
           break;
         case 'findRouteLinks':
-        case 'inspectDependencies':
+        case 'inspectComponents':
           void this.search(message.type, message.routeId, message.snapshot);
           break;
       }
@@ -129,20 +129,20 @@ export class Inspector implements vscode.Disposable {
   }
 
   private async search(
-    type: 'findRouteLinks' | 'inspectDependencies',
+    type: 'findRouteLinks' | 'inspectComponents',
     routeId: string,
     snapshot: number,
   ): Promise<void> {
     this.inspection?.abort();
     const controller = new AbortController();
     this.inspection = controller;
-    if (type === 'inspectDependencies') {
+    if (type === 'inspectComponents') {
       const result = await this.service
-        .dependencies(routeId, snapshot, controller.signal)
+        .components(routeId, snapshot, controller.signal)
         .catch(() => null);
       if (!controller.signal.aborted)
         this.post({
-          type: 'dependencies',
+          type: 'components',
           routeId,
           snapshot,
           result: result ?? null,

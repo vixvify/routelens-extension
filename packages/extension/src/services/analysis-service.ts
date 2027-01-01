@@ -4,7 +4,7 @@ import { basename } from 'node:path';
 import * as vscode from 'vscode';
 import {
   discoverProjects,
-  inspectDependencies,
+  inspectComponents,
   isAnalysisFile,
   isIgnoredDirectory,
   isInside,
@@ -202,22 +202,17 @@ export class AnalysisService implements vscode.Disposable {
     };
   }
 
-  async dependencies(routeId: string, snapshot: number, signal: AbortSignal) {
+  async components(routeId: string, snapshot: number, signal: AbortSignal) {
     const options = await this.inspectionOptions(routeId, snapshot, signal);
-    if (
-      !options ||
-      (options.route.kind === 'handler' && !isPrimaryRoute(options.route))
-    )
-      return;
-    const result = await inspectDependencies(options);
+    if (!options || options.route.kind !== 'page') return;
+    const result = await inspectComponents(options);
     if (signal.aborted || !this.route(routeId, snapshot)) return;
-    for (const entry of result.modules) {
+    for (const item of result.roots) this.sources.add(sourceKey(item.source));
+    for (const entry of result.definitions) {
       this.sources.add(sourceKey(entry.source));
-      for (const edge of entry.imports)
-        this.sources.add(sourceKey(edge.source));
+      for (const child of entry.children)
+        this.sources.add(sourceKey(child.source));
     }
-    for (const request of result.consumers)
-      this.sources.add(sourceKey(request.source));
     return result;
   }
 

@@ -72,7 +72,7 @@ async function aliases(root: string, signal?: AbortSignal) {
         ),
       ) ?? [];
     if (baseUrl !== undefined) candidates.push(posix.join(baseUrl, id));
-    return { candidates, expected: !!mapping || id.startsWith('@/') };
+    return candidates;
   };
 }
 
@@ -138,20 +138,14 @@ export async function localSources(options: SourceOptions) {
   }
 
   async function importedFile(path: string, id: string) {
-    const { candidates, expected } =
+    const candidates =
       id.startsWith('./') || id.startsWith('../')
-        ? {
-            candidates: [posix.join(posix.dirname(path), id)],
-            expected: true,
-          }
+        ? [posix.join(posix.dirname(path), id)]
         : mappings(id);
-    let child: string | null | undefined;
     for (const candidate of candidates) {
-      child = await resolve(candidate);
-      if (child) break;
+      const child = await resolve(candidate);
+      if (child) return child;
     }
-
-    return { child, expected };
   }
-  return { read, importedFile, allowed, extensions };
+  return { read, importedFile, allowed };
 }

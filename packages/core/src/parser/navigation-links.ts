@@ -1,6 +1,4 @@
 import ts from 'typescript';
-import { inspectExports } from './exports.js';
-import { httpMethods } from '../types/model.js';
 import { localPath } from '../routing/match-url.js';
 import type { SourceLocation } from '../types/model.js';
 import { checkerFor, location, parseSource, unwrap } from './syntax.js';
@@ -29,7 +27,6 @@ export interface NavigationLink {
   target: LinkTarget;
   source: SourceLocation;
   uncertain?: boolean;
-  method?: string | null;
 }
 
 const routerMethods = new Map<string, NavigationKind>([
@@ -42,12 +39,8 @@ export function inspectNavigationLinks(
   path: string,
   text: string,
   includeLiterals = false,
-  clients?: {
-    exports?: Map<string, string>;
-    imports?: Map<string, Map<string, string>>;
-  },
 ): NavigationLink[] {
-  if (!clients && !text.includes('/')) return [];
+  if (!text.includes('/')) return [];
   const source = parseSource(path, text);
   let checker: ts.TypeChecker | undefined;
   const links: NavigationLink[] = [];
@@ -208,12 +201,6 @@ export function inspectNavigationLinks(
 
   function axiosBase(owner: ts.Expression) {
     if (imported(owner, 'axios') === 'default') return '';
-    if (clients?.imports && ts.isIdentifier(owner)) {
-      const binding = declaration(owner);
-      const id = binding && moduleOf(binding);
-      const name = id && imported(owner, id);
-      if (id && name) return clients.imports.get(id)?.get(name) ?? null;
-    }
     const instance = localValue(owner);
     if (
       !ts.isCallExpression(instance) ||
@@ -224,26 +211,6 @@ export function inspectNavigationLinks(
       return null;
     const base = option(instance.arguments[0], 'baseURL');
     return base === undefined ? '' : base;
-  }
-
-  if (clients?.exports && text.includes('axios')) {
-    for (const { name, declaration } of inspectExports(source).values) {
-      if (
-        !declaration ||
-        !ts.isVariableDeclaration(declaration) ||
-        !isConst(declaration.parent) ||
-        !declaration.initializer
-      )
-        continue;
-      const base = axiosBase(declaration.initializer);
-      if (base !== null) clients.exports.set(name, base);
-    }
-    for (const statement of source.statements) {
-      if (!ts.isExportAssignment(statement) || statement.isExportEquals)
-        continue;
-      const base = axiosBase(statement.expression);
-      if (base !== null) clients.exports.set('default', base);
-    }
   }
 
   // Only evaluate bounded string structure. Unresolved pieces stay symbolic.
@@ -282,19 +249,17 @@ export function inspectNavigationLinks(
     depth = 0,
     uncertain = false,
     origin = expression,
-    method?: string | null,
     base = '',
   ): void {
     if (depth > 8) return;
     const value = unwrap(expression);
     if (ts.isIdentifier(value)) {
       const init = constant(value);
-      if (init)
-        return add(kind, init, depth + 1, uncertain, origin, method, base);
+      if (init) return add(kind, init, depth + 1, uncertain, origin, base);
     }
     if (ts.isConditionalExpression(value)) {
-      add(kind, value.whenTrue, depth + 1, true, undefined, method, base);
-      add(kind, value.whenFalse, depth + 1, true, undefined, method, base);
+      add(kind, value.whenTrue, depth + 1, true, undefined, base);
+      add(kind, value.whenFalse, depth + 1, true, undefined, base);
       return;
     }
     if (kind === 'Link' && ts.isObjectLiteralExpression(value)) {
@@ -310,14 +275,7 @@ export function inspectNavigationLinks(
           name.text === 'pathname',
       );
       if (pathname.length === 1 && pathname[0])
-        add(
-          kind,
-          pathname[0].initializer,
-          depth + 1,
-          uncertain,
-          origin,
-          method,
-        );
+        add(kind, pathname[0].initializer, depth + 1, uncertain, origin);
       return;
     }
     const raw = fragment(value, 0);
@@ -335,7 +293,6 @@ export function inspectNavigationLinks(
         kind,
         target,
         source: location(source, origin),
-        ...(method !== undefined ? { method } : {}),
         ...(uncertain ? { uncertain: true } : {}),
       });
   }
@@ -374,19 +331,7 @@ export function inspectNavigationLinks(
         ];
       if (argument && !ts.isSpreadElement(argument)) {
         const callee = unwrap(node.expression);
-        if (kind === 'Fetch') {
-          const method = option(node.arguments[1], 'method');
-          add(
-            kind,
-            argument,
-            0,
-            false,
-            argument,
-            method === undefined
-              ? 'GET'
-              : (httpMethods.find((m) => m === method?.toUpperCase()) ?? null),
-          );
-        } else if (kind) add(kind, argument);
+        if (kind) add(kind, argument);
         else if (
           ts.isPropertyAccessExpression(callee) &&
           /^(get|put|post|delete|patch|options|head)$/u.test(callee.name.text)
@@ -399,7 +344,7 @@ export function inspectNavigationLinks(
             const override = option(options, 'baseURL');
             const base = override === undefined ? client : override;
             if (base !== null && (!base || /^\/(?!\/)[^?#\\]*$/u.test(base)))
-              add('Axios', argument, 0, false, argument, method, base);
+              add('Axios', argument, 0, false, argument, base);
           }
         }
       }

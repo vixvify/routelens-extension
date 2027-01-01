@@ -27,7 +27,7 @@ function unavailable(error: unknown): boolean {
   return isMissing(error) || code === 'EACCES' || code === 'EPERM';
 }
 
-export async function* projectSources(
+async function* projectSources(
   root: string,
   excludedRoots: readonly string[],
   signal?: AbortSignal,

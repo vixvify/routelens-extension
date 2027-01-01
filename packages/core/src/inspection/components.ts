@@ -85,11 +85,9 @@ export async function inspectComponents(
     if (!file) {
       if (modules.size >= 250 || !files.allowed(path)) return;
       const text = await files.read(path);
-      if (
-        text === null ||
-        (bytes += Buffer.byteLength(text)) > 12 * 1024 * 1024
-      )
-        return;
+      if (text === null) return;
+      bytes += Buffer.byteLength(text);
+      if (bytes > 12 * 1024 * 1024) return;
       const source = parseSource(path, text);
       file = { source, checker: checkerFor(source) };
       modules.set(path, file);
@@ -109,7 +107,7 @@ export async function inspectComponents(
     depth: number,
   ): Promise<Component | undefined> {
     if (!id || !ts.isStringLiteral(id)) return;
-    const { child } = await files.importedFile(file.source.fileName, id.text);
+    const child = await files.importedFile(file.source.fileName, id.text);
     if (child) return exported(child, name, depth + 1);
   }
 
